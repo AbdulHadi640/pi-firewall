@@ -1,0 +1,9 @@
+models/
+*.safetensors
+.env
+__pycache__/
+*.pyc
+events.db
+shopbot_demo.db
+.venv/
+.pytest_cache/

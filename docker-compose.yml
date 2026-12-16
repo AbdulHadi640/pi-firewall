@@ -1,0 +1,20 @@
+# Prompt Injection Firewall: one container serves the API and the web UI.
+#
+#   docker compose up --build
+#   -> web UI  http://localhost:8000
+#   -> API docs http://localhost:8000/docs
+#
+# GROQ_API_KEY is required for the strong model (Groq gpt-oss-20b).
+# Set it in your shell or a .env file. The weak model (llama3.2) runs
+# in Ollama on the host machine; extra_hosts lets the container reach it.
+services:
+  pi-firewall:
+    build: .
+    image: pi-firewall
+    ports:
+      - "8000:8000"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434/api/chat}

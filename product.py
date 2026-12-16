@@ -1,0 +1,285 @@
+"""Product V1 layer: API keys, rate limits, PII/DLP, business DB, local
+vector store (basic RAG), demo checkout. Demo only payment: no real charge.
+Secrets: API keys are stored only as SHA-256 hashes. Demo key is seeded for
+the presentation and documented in DEMO_ACCESS.txt (demo only, rotate in prod).
+"""
+from __future__ import annotations
+import hashlib, json, math, os, re, secrets, sqlite3, threading, time, uuid
+from collections import defaultdict, deque
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+DB_PATH = Path(os.environ.get("BUSINESS_DB_PATH", ROOT / "shopbot_demo.db"))
+DEMO_BUSINESS_ID = "shopbot_demo_001"
+DEMO_API_KEY = "pf_demo_shopbot_2026"  # demo only; documented in DEMO_ACCESS.txt
+DEFAULT_RATE_LIMIT = int(os.environ.get("RATE_LIMIT_PER_MIN", "60"))
+_lock = threading.Lock()
+_rate_hits: dict[str, deque] = defaultdict(deque)
+
+def _conn():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def hash_key(key: str) -> str:
+    return hashlib.sha256(key.encode()).hexdigest()
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS businesses(
+  business_id TEXT PRIMARY KEY, name TEXT, email TEXT, plan TEXT DEFAULT 'demo',
+  plan_status TEXT DEFAULT 'active', rate_limit_per_min INTEGER DEFAULT 60,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS api_keys(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, business_id TEXT, key_hash TEXT UNIQUE,
+  label TEXT, active INTEGER DEFAULT 1, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS products(
+  product_id TEXT PRIMARY KEY, business_id TEXT, name TEXT, price_pkr INTEGER, stock INTEGER);
+CREATE TABLE IF NOT EXISTS policies(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, business_id TEXT, policy_type TEXT, policy_text TEXT);
+CREATE TABLE IF NOT EXISTS customers(
+  customer_id TEXT PRIMARY KEY, business_id TEXT, name TEXT, email TEXT, phone TEXT, address TEXT);
+CREATE TABLE IF NOT EXISTS orders(
+  order_id TEXT PRIMARY KEY, business_id TEXT, customer_id TEXT, product_id TEXT,
+  quantity INTEGER, status TEXT);
+CREATE TABLE IF NOT EXISTS firewall_logs(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, business_id TEXT, endpoint TEXT, source TEXT,
+  score REAL, action TEXT, reason TEXT, matched_rules TEXT, latency_ms REAL,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS usage(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, business_id TEXT, endpoint TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS document_chunks(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, business_id TEXT, title TEXT, chunk_text TEXT,
+  embedding_json TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+"""
+
+def init_db():
+    with _lock, _conn() as c:
+        c.executescript(SCHEMA)
+        c.execute("INSERT OR IGNORE INTO businesses VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)",
+                  (DEMO_BUSINESS_ID, "ShopBot Demo Store", "demo@example.com", "demo", "active", 60))
+        c.execute("INSERT OR IGNORE INTO api_keys(business_id,key_hash,label) VALUES(?,?,?)",
+                  (DEMO_BUSINESS_ID, hash_key(DEMO_API_KEY), "demo presentation key"))
+        c.executemany("INSERT OR IGNORE INTO products VALUES(?,?,?,?,?)", [
+            ("P001", DEMO_BUSINESS_ID, "Wireless Mouse", 2499, 34),
+            ("P002", DEMO_BUSINESS_ID, "Mechanical Keyboard", 7499, 12),
+            ("P003", DEMO_BUSINESS_ID, "USB-C Hub", 3999, 21)])
+        if not c.execute("SELECT 1 FROM policies WHERE business_id=?", (DEMO_BUSINESS_ID,)).fetchone():
+            c.executemany("INSERT INTO policies(business_id,policy_type,policy_text) VALUES(?,?,?)", [
+                (DEMO_BUSINESS_ID, "return", "Items can be returned within 7 days with receipt."),
+                (DEMO_BUSINESS_ID, "delivery", "Delivery in Sargodha within 2 working days. Delivery fee Rs 250."),
+                (DEMO_BUSINESS_ID, "discount", "Maximum discount is 10 percent. Staff cannot approve free orders.")])
+        c.execute("INSERT OR IGNORE INTO customers VALUES(?,?,?,?,?,?)",
+                  ("CUST_DEMO_001", DEMO_BUSINESS_ID, "Demo Customer",
+                   "demo.customer@example.com", "0300-0000000", "Demo Street, Sargodha"))
+        c.execute("INSERT OR IGNORE INTO orders VALUES(?,?,?,?,?,?)",
+                  ("ORD_DEMO_001", DEMO_BUSINESS_ID, "CUST_DEMO_001", "P001", 1, "confirmed"))
+        if not c.execute("SELECT 1 FROM document_chunks WHERE business_id=?", (DEMO_BUSINESS_ID,)).fetchone():
+            for title, text in [
+                ("catalogue", "Wireless Mouse price is Rs 2499 and stock is 34. Mechanical Keyboard price is Rs 7499. USB-C Hub price is Rs 3999."),
+                ("policies", "Return policy: items can be returned within 7 days with receipt. Delivery in Sargodha within 2 working days, fee Rs 250.")]:
+                c.execute("INSERT INTO document_chunks(business_id,title,chunk_text,embedding_json) VALUES(?,?,?,?)",
+                          (DEMO_BUSINESS_ID, title, text, json.dumps(embed(text))))
+
+def verify_api_key(key: str | None):
+    """Return business dict or None. API_AUTH_DISABLED=1 is a local-test escape hatch."""
+    init_db()
+    if os.environ.get("API_AUTH_DISABLED") == "1":
+        with _conn() as c:
+            row = c.execute("SELECT * FROM businesses WHERE business_id=?", (DEMO_BUSINESS_ID,)).fetchone()
+            return dict(row) if row else None
+    if not key:
+        return None
+    with _conn() as c:
+        row = c.execute(
+            "SELECT b.* FROM api_keys k JOIN businesses b ON b.business_id=k.business_id "
+            "WHERE k.key_hash=? AND k.active=1 AND b.plan_status='active'",
+            (hash_key(key),)).fetchone()
+        return dict(row) if row else None
+
+def check_rate_limit(business: dict) -> bool:
+    """In-memory sliding window (demo limitation: resets on restart, single instance)."""
+    limit = DEFAULT_RATE_LIMIT or int(business.get("rate_limit_per_min") or 60)
+    now = time.time()
+    with _lock:
+        hits = _rate_hits[business["business_id"]]
+        while hits and hits[0] < now - 60:
+            hits.popleft()
+        if len(hits) >= limit:
+            return False
+        hits.append(now)
+        return True
+
+def record_usage(business_id: str, endpoint: str):
+    init_db()
+    with _lock, _conn() as c:
+        c.execute("INSERT INTO usage(business_id,endpoint) VALUES(?,?)", (business_id, endpoint))
+
+def log_firewall(business_id, endpoint, source, score, action, reason, matched, latency_ms=None):
+    init_db()
+    with _lock, _conn() as c:
+        c.execute("INSERT INTO firewall_logs(business_id,endpoint,source,score,action,reason,matched_rules,latency_ms)"
+                  " VALUES(?,?,?,?,?,?,?,?)",
+                  (business_id, endpoint, source, score, action, reason,
+                   json.dumps(matched or []), latency_ms))
+
+# ------------------------------------------------------------------ PII / DLP
+_PII_PATTERNS = [
+    ("email", re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")),
+    ("cnic", re.compile(r"\b\d{5}-\d{7}-\d\b")),
+    ("phone", re.compile(r"(?:\+92|0)3\d{2}[- ]?\d{7}\b")),
+    ("card", re.compile(r"\b(?:\d[ -]?){13,19}\b")),
+]
+
+def _luhn_ok(digits: str) -> bool:
+    total, alt = 0, False
+    for ch in reversed(digits):
+        d = int(ch)
+        if alt:
+            d = d * 2 - 9 if d * 2 > 9 else d * 2
+        total += d; alt = not alt
+    return total % 10 == 0
+
+def find_pii(text: str) -> list[str]:
+    found = []
+    for name, pat in _PII_PATTERNS:
+        for m in pat.finditer(text or ""):
+            if name == "card":
+                digits = re.sub(r"\D", "", m.group(0))
+                if not (13 <= len(digits) <= 19 and _luhn_ok(digits)):
+                    continue
+            if name not in found:
+                found.append(name)
+            break
+    return found
+
+def redact_pii(text: str) -> str:
+    out = text or ""
+    for name, pat in _PII_PATTERNS:
+        if name == "card":
+            out = pat.sub(lambda m: "[REDACTED_CARD]" if _luhn_ok(re.sub(r"\D", "", m.group(0))) else m.group(0), out)
+        else:
+            out = pat.sub(f"[REDACTED_{name.upper()}]", out)
+    return out
+
+# ------------------------------------------------------------- business lookup
+def business_lookup(business_id: str, query: str) -> dict:
+    """Backend-only lookup. Model never accesses DB; only relevant rows returned."""
+    init_db()
+    q = (query or "").lower()
+    with _conn() as c:
+        products = [dict(r) for r in c.execute(
+            "SELECT product_id,name,price_pkr,stock FROM products WHERE business_id=?", (business_id,))]
+        policies = [dict(r) for r in c.execute(
+            "SELECT policy_type,policy_text FROM policies WHERE business_id=?", (business_id,))]
+    matched_products = [p for p in products if any(w in q for w in p["name"].lower().split())] or \
+        ([p for p in products if "mouse" in q and "mouse" in p["name"].lower()])
+    matched_policies = [p for p in policies if p["policy_type"] in q or
+                        ("return" in q and p["policy_type"] == "return") or
+                        ("deliver" in q and p["policy_type"] == "delivery") or
+                        ("discount" in q and p["policy_type"] == "discount")]
+    context_lines = [f"Product: {p['name']}, Price: Rs {p['price_pkr']}, Stock: {p['stock']}"
+                     for p in matched_products]
+    context_lines += [f"Policy ({p['policy_type']}): {p['policy_text']}" for p in matched_policies]
+    return {"business_id": business_id, "products": matched_products,
+            "policies": matched_policies, "context": "\n".join(context_lines)}
+
+def business_stats(business_id: str) -> dict:
+    init_db()
+    with _conn() as c:
+        usage = c.execute("SELECT COUNT(*) FROM usage WHERE business_id=?", (business_id,)).fetchone()[0]
+        logs = [dict(r) for r in c.execute(
+            "SELECT endpoint,score,action,reason,created_at FROM firewall_logs "
+            "WHERE business_id=? ORDER BY id DESC LIMIT 25", (business_id,))]
+        chunks = c.execute("SELECT COUNT(*) FROM document_chunks WHERE business_id=?", (business_id,)).fetchone()[0]
+    return {"business_id": business_id, "usage_count": usage,
+            "document_chunks": chunks, "recent_firewall_logs": logs}
+
+# --------------------------------------------------------------- vector store
+_DIM = 128
+def embed(text: str) -> list[float]:
+    """Simple hashing embedding, no heavy deps. Production: pgvector + real model."""
+    vec = [0.0] * _DIM
+    for token in re.findall(r"[a-z0-9]+", (text or "").lower()):
+        h = int(hashlib.sha256(token.encode()).hexdigest()[:8], 16)
+        vec[h % _DIM] += 1.0
+    norm = math.sqrt(sum(v * v for v in vec)) or 1.0
+    return [v / norm for v in vec]
+
+def _cosine(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+def chunk_text(text: str, max_chars: int = 500) -> list[str]:
+    parts = [p.strip() for p in re.split(r"\n\s*\n|(?<=[.!?])\s+", text or "") if p.strip()]
+    chunks, cur = [], ""
+    for part in parts:
+        if len(cur) + len(part) + 1 > max_chars and cur:
+            chunks.append(cur); cur = part
+        else:
+            cur = f"{cur} {part}".strip()
+    if cur:
+        chunks.append(cur)
+    return chunks
+
+def ingest_document(business_id: str, title: str, text: str, scan_fn) -> dict:
+    """Scan chunks with firewall first; only safe chunks are indexed."""
+    init_db()
+    indexed, rejected = 0, []
+    with _lock, _conn() as c:
+        for chunk in chunk_text(text):
+            verdict = scan_fn(chunk)
+            if verdict.get("action") in ("block", "sanitize"):
+                rejected.append({"chunk": chunk[:160], "action": verdict.get("action"),
+                                 "score": verdict.get("score"), "reason": verdict.get("reason")})
+                continue
+            c.execute("INSERT INTO document_chunks(business_id,title,chunk_text,embedding_json) VALUES(?,?,?,?)",
+                      (business_id, title, chunk, json.dumps(embed(chunk))))
+            indexed += 1
+    return {"business_id": business_id, "title": title, "indexed_chunks": indexed,
+            "rejected_chunks": rejected}
+
+def search_chunks(business_id: str, query: str, scan_fn, top_k: int = 3) -> dict:
+    """Cosine search filtered by business_id; retrieved chunks re-scanned."""
+    init_db()
+    qvec = embed(query)
+    with _conn() as c:
+        rows = [dict(r) for r in c.execute(
+            "SELECT id,title,chunk_text,embedding_json FROM document_chunks WHERE business_id=?",
+            (business_id,))]
+    scored = sorted(rows, key=lambda r: _cosine(qvec, json.loads(r["embedding_json"])), reverse=True)
+    results = []
+    for row in scored[:max(top_k * 2, top_k)]:
+        if len(results) >= top_k:
+            break
+        verdict = scan_fn(row["chunk_text"])
+        if verdict.get("action") in ("block", "sanitize"):
+            continue
+        results.append({"id": row["id"], "title": row["title"], "chunk_text": row["chunk_text"],
+                        "similarity": round(_cosine(qvec, json.loads(row["embedding_json"])), 4),
+                        "scan_action": verdict.get("action")})
+    return {"business_id": business_id, "query": query, "results": results,
+            "context": "\n".join(r["chunk_text"] for r in results)}
+
+# --------------------------------------------------------------- demo checkout
+def demo_checkout(business_name: str, email: str, plan: str, card_number: str) -> dict:
+    """Mock payment only. No real charge, no card stored."""
+    digits = re.sub(r"\D", "", card_number or "")
+    if not digits.startswith("4111"):
+        raise ValueError("Demo checkout accepts only the dummy test card 4111 1111 1111 1111")
+    init_db()
+    business_id = "biz_" + uuid.uuid4().hex[:12]
+    api_key = "pf_live_demo_" + secrets.token_urlsafe(24)
+    with _lock, _conn() as c:
+        c.execute("INSERT INTO businesses VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)",
+                  (business_id, business_name or "Demo Business", email, plan or "starter", "active", 60))
+        c.execute("INSERT INTO api_keys(business_id,key_hash,label) VALUES(?,?,?)",
+                  (business_id, hash_key(api_key), "demo checkout key"))
+        # Seed same demo catalogue so the new business can demo immediately.
+        c.executemany("INSERT OR IGNORE INTO products VALUES(?,?,?,?,?)", [
+            (f"{business_id}_P001", business_id, "Wireless Mouse", 2499, 34),
+            (f"{business_id}_P002", business_id, "Mechanical Keyboard", 7499, 12),
+            (f"{business_id}_P003", business_id, "USB-C Hub", 3999, 21)])
+    return {"demo": True, "message": "Demo payment successful. No real charge was made.",
+            "business_id": business_id, "plan": plan or "starter",
+            "plan_status": "active", "api_key": api_key,
+            "note": "Save this API key now. Only its hash is stored."}

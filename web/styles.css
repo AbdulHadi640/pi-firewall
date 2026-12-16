@@ -1,0 +1,16 @@
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,Arial,sans-serif;background:#07111f;color:#f8fafc}
+header{position:sticky;top:0;display:flex;gap:24px;align-items:center;justify-content:space-between;padding:14px 28px;background:rgba(7,17,31,.92);border-bottom:1px solid #1e3a5f;backdrop-filter:blur(8px);z-index:5}
+.logo{font-size:24px;font-weight:800}.logo span{color:#22d3ee}nav a{color:#c7d2e0;text-decoration:none;margin:0 10px}
+.keybox{font-size:13px;color:#94a3b8}input,textarea{width:100%;background:#0b1b30;color:#f8fafc;border:1px solid #24507e;border-radius:10px;padding:11px;margin:6px 0 12px}
+.keybox input{width:220px;margin:0}main{max-width:1120px;margin:auto;padding:28px}
+.hero{text-align:center;padding:64px 10px 34px}.kicker{color:#22d3ee;letter-spacing:.18em;font-weight:700}
+h1{font-size:56px;line-height:1.05;margin:14px 0}.sub{max-width:780px;margin:auto;color:#c7d2e0;font-size:19px;line-height:1.6}
+.cta{margin:28px}.btn,button{background:#22d3ee;color:#04202b;border:0;border-radius:999px;padding:12px 20px;font-weight:800;cursor:pointer;text-decoration:none;display:inline-block}
+.ghost{background:transparent;color:#22d3ee;border:1px solid #22d3ee}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:34px 0}.stats div,.card,.plan{background:#0e1e33;border:1px solid #1e3a5f;border-radius:18px;padding:22px}
+.stats b{display:block;font-size:30px;color:#22d3ee}.stats span,.muted{color:#94a3b8}
+.card{margin:26px 0}textarea{min-height:90px}pre{background:#050b16;border:1px solid #1e3a5f;border-radius:12px;padding:16px;overflow:auto;white-space:pre-wrap;color:#dbeafe}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.row input{flex:1}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.plan b{font-size:34px}.plan.hot{border-color:#22d3ee;box-shadow:0 0 0 1px #22d3ee}
+.center{text-align:center}.warn{color:#fbbf24}footer{text-align:center;color:#94a3b8;padding:34px}
+@media(max-width:800px){h1{font-size:38px}.stats,.plans{grid-template-columns:1fr}header{flex-wrap:wrap}}

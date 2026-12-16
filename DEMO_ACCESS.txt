@@ -1,0 +1,13 @@
+Prompt Injection Firewall - Product V1 demo access (DEMO ONLY)
+Business ID: shopbot_demo_001
+Demo API key: pf_demo_shopbot_2026
+Header: X-API-Key: pf_demo_shopbot_2026
+
+Run locally:
+  python -m uvicorn api:app --host 127.0.0.1 --port 8000
+Open: http://127.0.0.1:8000/
+Docs: http://127.0.0.1:8000/docs
+
+Demo checkout dummy card: 4111 1111 1111 1111 (mock payment, no real charge)
+DEMO_MODE=1 enables firewall ON/OFF comparison. Normal mode: client cannot disable firewall.
+Rotate/replace this demo key before any real deployment. Keys are stored hashed (SHA-256).

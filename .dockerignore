@@ -1,0 +1,14 @@
+.venv/
+__pycache__/
+*.pyc
+events.db
+evaluation/e2e.db
+workspace/
+.DS_Store
+# The API loads model.safetensors via transformers; the ONNX export and
+# training state are not used in the image (~256 MB saved).
+models/**/model.onnx
+models/**/model.onnx.data
+models/**/training_args.bin
+models/distilbert-final-hadi-backup/
+models/distilbert-final-round1-backup/
