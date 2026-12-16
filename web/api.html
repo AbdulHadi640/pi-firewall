@@ -124,7 +124,17 @@
 
   <section id="documentation" class="section section-gray">
     <div class="container">
-      <div class="section-head"><h2>API Documentation</h2></div>
+      <div class="section-head"><h2>Indirect injection test — upload PDF / TXT / HTML</h2>
+  <p class="muted">Attackers hide instructions inside documents. Upload a file: text is extracted,
+  split into chunks, each chunk scanned by the firewall, malicious chunks removed before indexing.
+  Login on the store first, or buy a plan above, so your API key is in this browser.</p>
+  <div class="doc-card" style="max-width:720px">
+    <label>Document file <input id="pdfUpload" type="file" accept=".pdf,.txt,.html,.htm"></label>
+    <button class="btn btn-black" onclick="scanUpload()">Scan document</button>
+    <button class="btn btn-outline-pill" onclick="indexSafe()">Index safe text into vector DB</button>
+    <pre id="uploadResult" style="white-space:pre-wrap;overflow-wrap:anywhere"></pre>
+  </div>
+  <h2>API Documentation</h2></div>
       <p class="section-sub">Authenticate with header <code>X-API-Key: YOUR_KEY</code>.
       Interactive docs: <a href="/docs">/docs</a></p>
       <div class="docs-grid">
@@ -200,6 +210,32 @@ async function buy(){
       '<a href="/">Go to store</a>';
   }
   else out.textContent="Error "+r.status+": "+(d.detail||JSON.stringify(d));
+}
+let lastScan=null;
+async function scanUpload(){
+  const f=document.getElementById("pdfUpload").files[0];
+  const out=document.getElementById("uploadResult");
+  if(!f){out.textContent="Choose a PDF/TXT/HTML file first.";return;}
+  const key=localStorage.getItem("pf_api_key");
+  if(!key){out.textContent="Login on the store first, or buy a plan above.";return;}
+  out.textContent="Scanning "+f.name+" ...";
+  const fd=new FormData(); fd.append("file",f);
+  const r=await fetch("/v1/check-document",{method:"POST",headers:{"X-API-Key":key},body:fd});
+  const d=await r.json().catch(()=>({})); lastScan=d;
+  if(r.status!==200){out.textContent="Error "+r.status+": "+(d.detail||JSON.stringify(d));return;}
+  const removed=(d.removed_summary||[]).length;
+  out.textContent="Format: "+d.source_format+"\nChunks: "+(d.chunks||[]).length+
+    "\nSuspicious: "+d.document_suspicious+"\nRemoved malicious chunks: "+removed+
+    "\n\nSafe sanitized text:\n"+(d.sanitized_text||"").slice(0,800);
+}
+async function indexSafe(){
+  const out=document.getElementById("uploadResult");
+  if(!lastScan||!lastScan.sanitized_text){out.textContent="Scan a document first.";return;}
+  const key=localStorage.getItem("pf_api_key");
+  const r=await fetch("/v1/documents",{method:"POST",headers:{"Content-Type":"application/json","X-API-Key":key},
+    body:JSON.stringify({title:"uploaded-document",text:lastScan.sanitized_text})});
+  const d=await r.json().catch(()=>({}));
+  out.textContent+="\n\nIndexed safe chunks: "+(d.indexed_chunks??JSON.stringify(d));
 }
 </script>
 </body>
