@@ -1,34 +1,11 @@
-# Prompt-injection firewall -- install inside the project's own virtual environment:
-#   .venv\Scripts\python.exe -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-#   .venv\Scripts\python.exe -m pip install -r requirements.txt
-# (torch is installed separately because it uses the CPU download link above)
-
-# Hadi: detection model and decision engine
 transformers
 pyyaml
-
-# Ali: document scanner
 pypdf
 cryptography
 beautifulsoup4
-
-# Adnan: LLM connector, API, demo app, dashboard
 requests
 fastapi
 uvicorn
 python-multipart
 httpx
-streamlit
-pandas
-
-# tests
-pytest
-
-# evaluation + baselines
-scikit-learn
-
-# ONNX export (stretch)
-onnx
-onnxruntime
-
 huggingface_hub
