@@ -215,3 +215,6 @@ code{background:#f3f4f6;padding:2px 6px;border-radius:6px}
 .chat-tech{flex:0 0 auto}
 .chat-tech pre{max-height:120px;overflow:auto}
 .chat-input-row,.chat-verdict,.chat-header{flex:0 0 auto}
+
+.admin-table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0 22px}
+.admin-table th,.admin-table td{border-bottom:1px solid #e5e7eb;padding:8px;text-align:left}

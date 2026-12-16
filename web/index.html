@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShopBot — Prompt Injection Firewall</title>
-<link rel="stylesheet" href="/static/styles.css?v=11">
+<link rel="stylesheet" href="/static/styles.css?v=12">
 </head>
 <body id="top">
 
@@ -188,6 +188,14 @@
   </section>
 </main>
 
+<section id="adminSection" class="section hidden">
+  <h2>Admin Dashboard</h2>
+  <p class="muted">Admin only. Businesses, usage, firewall logs detail.</p>
+  <div id="adminCounts" class="docs-grid"></div>
+  <h3>Businesses</h3><div id="adminBusinesses"></div>
+  <h3>Firewall logs (latest 100)</h3><div id="adminLogs" style="overflow:auto"></div>
+  <h3>Usage by endpoint</h3><div id="adminUsage"></div>
+</section>
 <section id="api-docs" class="section">
   <h2>API Documentation</h2>
   <p class="muted">Businesses integrate the firewall API in front of their own local, Hugging Face or API model.
@@ -329,7 +337,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/static/images.js?v=11"></script>
-<script src="/static/app.js?v=11"></script>
+<script src="/static/images.js?v=12"></script>
+<script src="/static/app.js?v=12"></script>
 </body>
 </html>

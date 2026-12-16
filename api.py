@@ -344,6 +344,12 @@ def _table_rows(conn, table: str) -> list:
         return []
 
 
+@app.get("/v1/admin/overview")
+def admin_overview(business=Depends(require_business)):
+    if not business.get("is_admin"):
+        raise HTTPException(403, "admin access required")
+    return product.admin_overview()
+
 @app.get("/v1/stats")
 def stats(business=Depends(require_business)):
     """Aggregates for the web dashboard. Zeros/empty when no DB yet."""

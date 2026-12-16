@@ -79,7 +79,8 @@ def login(email: str, password: str) -> dict | None:
         supabase_sync.insert("api_keys", {"business_id": row["business_id"],
             "key_hash": hash_key(key), "label": "login session"})
         return {"business_id": row["business_id"], "name": row["name"],
-                "email": row["email"], "plan": row["plan"], "api_key": key}
+                "email": row["email"], "plan": row["plan"], "api_key": key,
+                "is_admin": bool(row["is_admin"]) if "is_admin" in row.keys() else False}
 
 def init_db():
     with _lock, _conn() as c:
@@ -87,6 +88,8 @@ def init_db():
         cols = [r[1] for r in c.execute("PRAGMA table_info(businesses)")]
         if "password_hash" not in cols:
             c.execute("ALTER TABLE businesses ADD COLUMN password_hash TEXT")
+        if "is_admin" not in cols:
+            c.execute("ALTER TABLE businesses ADD COLUMN is_admin INTEGER DEFAULT 0")
         chunk_cols = [r[1] for r in c.execute("PRAGMA table_info(document_chunks)")]
         if "user_id" not in chunk_cols:
             c.execute("ALTER TABLE document_chunks ADD COLUMN user_id TEXT")
@@ -97,6 +100,12 @@ def init_db():
                   (_hash_password("demo1234"), DEMO_BUSINESS_ID))
         c.execute("INSERT OR IGNORE INTO api_keys(business_id,key_hash,label) VALUES(?,?,?)",
                   (DEMO_BUSINESS_ID, hash_key(DEMO_API_KEY), "demo presentation key"))
+        # Admin account (demo): admin@example.com / admin1234
+        c.execute("INSERT OR IGNORE INTO businesses(business_id,name,email,plan,plan_status,rate_limit_per_min,is_admin)"
+                  " VALUES(?,?,?,?,?,?,1)",
+                  ("admin_001", "Admin", "admin@example.com", "admin", "active", 600))
+        c.execute("UPDATE businesses SET is_admin=1, password_hash=? WHERE business_id='admin_001'"
+                  " AND (password_hash IS NULL OR password_hash='')", (_hash_password("admin1234"),))
         c.executemany("INSERT OR IGNORE INTO products VALUES(?,?,?,?,?)", [
             ("prod_mouse", DEMO_BUSINESS_ID, "Wireless Mouse", 2499, 34),
             ("prod_keyboard", DEMO_BUSINESS_ID, "Mechanical Keyboard", 7499, 12),
@@ -418,6 +427,26 @@ def recommendations(business: dict, scan_fn) -> dict:
             for p in scored[:4] if p.get("stock", 0) > 0]
     return {"business_id": business_id, "user_id": user_id,
             "based_on": based_on, "recommendations": recs}
+
+def admin_overview() -> dict:
+    init_db()
+    with _conn() as c:
+        businesses = [dict(r) for r in c.execute(
+            "SELECT business_id,name,email,plan,is_admin FROM businesses ORDER BY business_id")]
+        logs = [dict(r) for r in c.execute(
+            "SELECT id,business_id,endpoint,source,score,action,reason,matched_rules,latency_ms,created_at"
+            " FROM firewall_logs ORDER BY id DESC LIMIT 100")]
+        usage = [dict(r) for r in c.execute(
+            "SELECT business_id,endpoint,COUNT(*) AS calls FROM usage GROUP BY business_id,endpoint ORDER BY calls DESC")]
+        counts = {
+            "businesses": c.execute("SELECT COUNT(*) FROM businesses").fetchone()[0],
+            "products": c.execute("SELECT COUNT(*) FROM products").fetchone()[0],
+            "chunks": c.execute("SELECT COUNT(*) FROM document_chunks").fetchone()[0],
+            "logs": c.execute("SELECT COUNT(*) FROM firewall_logs").fetchone()[0],
+            "blocked": c.execute("SELECT COUNT(*) FROM firewall_logs WHERE action='block'").fetchone()[0],
+            "allowed": c.execute("SELECT COUNT(*) FROM firewall_logs WHERE action='allow'").fetchone()[0],
+        }
+    return {"counts": counts, "businesses": businesses, "logs": logs, "usage": usage}
 
 # --------------------------------------------------------------- demo checkout
 def demo_checkout(business_name: str, email: str, plan: str, card_number: str, password: str = "demo1234") -> dict:

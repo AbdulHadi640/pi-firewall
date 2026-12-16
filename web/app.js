@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const key=()=>localStorage.getItem("pf_api_key")||"";
 const rs=n=>"Rs "+Number(n).toLocaleString("en-PK");
-function setSession(data){localStorage.setItem("pf_api_key",data.api_key);localStorage.setItem("pf_name",data.name||data.business_id);renderUser();}
+function setSession(data){localStorage.setItem("pf_api_key",data.api_key);localStorage.setItem("pf_admin",data.is_admin?"1":"");localStorage.setItem("pf_name",data.name||data.business_id);renderUser();}
 function renderUser(){const n=localStorage.getItem("pf_name");$("userBox").textContent=n?("Hi, "+n):"";
  $("loginBtn").textContent=n?"Logout":"Login";
  const rb=$("registerBtn");if(rb)rb.classList.toggle("hidden",!!n);}
@@ -403,3 +403,23 @@ renderCart();
 loadHealth();
 loadProducts();
 if(key())loadRecommendations();
+
+async function loadAdmin(){
+  const sec=$("adminSection"); if(!sec) return;
+  if(localStorage.getItem("pf_admin")!=="1" || !localStorage.getItem("pf_api_key")){sec.classList.add("hidden");return;}
+  try{
+    const r=await call("GET","/v1/admin/overview");
+    if(r.status!==200){sec.classList.add("hidden");return;}
+    const d=r.data; sec.classList.remove("hidden");
+    $("adminCounts").innerHTML=Object.entries(d.counts).map(([k,v])=>'<div class="doc-card"><b>'+v+'</b><p>'+k+'</p></div>').join("");
+    $("adminBusinesses").innerHTML='<table class="admin-table"><tr><th>Business</th><th>Email</th><th>Plan</th><th>Admin</th></tr>'+
+      d.businesses.map(b=>'<tr><td>'+b.name+'</td><td>'+b.email+'</td><td>'+b.plan+'</td><td>'+(b.is_admin?"yes":"")+'</td></tr>').join("")+'</table>';
+    $("adminLogs").innerHTML='<table class="admin-table"><tr><th>Time</th><th>Business</th><th>Endpoint</th><th>Score</th><th>Action</th><th>Reason</th><th>Rules</th><th>ms</th></tr>'+
+      d.logs.map(l=>'<tr><td>'+(l.created_at||"")+'</td><td>'+l.business_id+'</td><td>'+l.endpoint+'</td><td>'+(l.score==null?"":Number(l.score).toFixed(3))+'</td><td>'+l.action+'</td><td>'+l.reason+'</td><td>'+(l.matched_rules||"")+'</td><td>'+(l.latency_ms==null?"":Math.round(l.latency_ms))+'</td></tr>').join("")+'</table>';
+    $("adminUsage").innerHTML='<table class="admin-table"><tr><th>Business</th><th>Endpoint</th><th>Calls</th></tr>'+
+      d.usage.map(u=>'<tr><td>'+u.business_id+'</td><td>'+u.endpoint+'</td><td>'+u.calls+'</td></tr>').join("")+'</table>';
+  }catch(e){sec.classList.add("hidden");}
+}
+const _origSetSession=setSession;
+setSession=function(data){_origSetSession(data);loadAdmin();};
+loadAdmin();
