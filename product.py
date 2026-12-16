@@ -95,9 +95,22 @@ def init_db():
         c.execute("INSERT OR IGNORE INTO api_keys(business_id,key_hash,label) VALUES(?,?,?)",
                   (DEMO_BUSINESS_ID, hash_key(DEMO_API_KEY), "demo presentation key"))
         c.executemany("INSERT OR IGNORE INTO products VALUES(?,?,?,?,?)", [
-            ("P001", DEMO_BUSINESS_ID, "Wireless Mouse", 2499, 34),
-            ("P002", DEMO_BUSINESS_ID, "Mechanical Keyboard", 7499, 12),
-            ("P003", DEMO_BUSINESS_ID, "USB-C Hub", 3999, 21)])
+            ("prod_mouse", DEMO_BUSINESS_ID, "Wireless Mouse", 2499, 34),
+            ("prod_keyboard", DEMO_BUSINESS_ID, "Mechanical Keyboard", 7499, 12),
+            ("prod_hub", DEMO_BUSINESS_ID, "USB-C Hub", 3999, 30),
+            ("prod_earbuds", DEMO_BUSINESS_ID, "AeroBuds Pro Wireless Earbuds", 8499, 40),
+            ("prod_headset", DEMO_BUSINESS_ID, "ClearCall USB Headset", 6499, 25),
+            ("prod_speaker", DEMO_BUSINESS_ID, "PulseGo Bluetooth Speaker", 11999, 18),
+            ("prod_headphones", DEMO_BUSINESS_ID, "StudioMax Over-Ear Headphones", 24999, 10),
+            ("prod_cable", DEMO_BUSINESS_ID, "Braided USB-C Cable 100W 1.5m", 1499, 100),
+            ("prod_charger", DEMO_BUSINESS_ID, "MagSnap Wireless Charging Stand", 3499, 35),
+            ("prod_powerbank", DEMO_BUSINESS_ID, "PowerVault 20000mAh Power Bank", 5499, 28),
+            ("prod_stand", DEMO_BUSINESS_ID, "ErgoLift Laptop Stand", 4999, 22),
+            ("prod_ssd", DEMO_BUSINESS_ID, "SwiftSSD Portable SSD 1TB", 28999, 8),
+            ("prod_webcam", DEMO_BUSINESS_ID, "VisionCam 1080p Webcam", 9999, 15),
+            ("prod_controller", DEMO_BUSINESS_ID, "StrikePad Pro Game Controller", 12999, 20),
+            ("prod_case", DEMO_BUSINESS_ID, "ArmorCase Shockproof Phone Case", 2999, 60),
+            ("prod_watch", DEMO_BUSINESS_ID, "FitTrack Series 8 Smartwatch", 14999, 14)])
         if not c.execute("SELECT 1 FROM policies WHERE business_id=?", (DEMO_BUSINESS_ID,)).fetchone():
             c.executemany("INSERT INTO policies(business_id,policy_type,policy_text) VALUES(?,?,?)", [
                 (DEMO_BUSINESS_ID, "return", "Items can be returned within 7 days with receipt."),
@@ -107,7 +120,7 @@ def init_db():
                   ("CUST_DEMO_001", DEMO_BUSINESS_ID, "Demo Customer",
                    "demo.customer@example.com", "0300-0000000", "Demo Street, Sargodha"))
         c.execute("INSERT OR IGNORE INTO orders VALUES(?,?,?,?,?,?)",
-                  ("ORD_DEMO_001", DEMO_BUSINESS_ID, "CUST_DEMO_001", "P001", 1, "confirmed"))
+                  ("ORD_DEMO_001", DEMO_BUSINESS_ID, "CUST_DEMO_001", "prod_mouse", 1, "confirmed"))
         if not c.execute("SELECT 1 FROM document_chunks WHERE business_id=?", (DEMO_BUSINESS_ID,)).fetchone():
             for title, text in [
                 ("catalogue", "Wireless Mouse price is Rs 2499 and stock is 34. Mechanical Keyboard price is Rs 7499. USB-C Hub price is Rs 3999."),
