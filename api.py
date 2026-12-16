@@ -34,6 +34,13 @@ import supabase_sync
 from pipeline import FirewallPipeline
 
 app = FastAPI(title="Prompt Injection Firewall", version="1.0")
+
+def _warm_model():
+    """Load DistilBERT in background at startup so first chat is fast."""
+    try:
+        get_pipeline(demo=True).check_input("hello", "user")
+    except Exception:
+        pass
 product.init_db()
 
 WEB_DIR = Path(__file__).resolve().parent / "web"
@@ -399,3 +406,8 @@ def stats(business=Depends(require_business)):
         "recent_requests": recent_requests,
         "verified_leaks_list": verified_leaks_list,
     }
+
+
+@app.on_event("startup")
+def _startup_warm():
+    threading.Thread(target=_warm_model, daemon=True).start()
