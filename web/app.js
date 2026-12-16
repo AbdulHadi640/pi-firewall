@@ -5,7 +5,7 @@ function setSession(data){localStorage.setItem("pf_api_key",data.api_key);localS
 function renderUser(){const n=localStorage.getItem("pf_name");$("userBox").textContent=n?("Hi, "+n):"";
  $("loginBtn").textContent=n?"Logout":"Login";
  const rb=$("registerBtn");if(rb)rb.classList.toggle("hidden",!!n);}
-function openLogin(){if(localStorage.getItem("pf_api_key")){localStorage.removeItem("pf_api_key");localStorage.removeItem("pf_name");renderUser();toast("Logged out.");return;}
+function openLogin(){if(localStorage.getItem("pf_api_key")){localStorage.removeItem("pf_api_key");localStorage.removeItem("pf_name");renderUser();toast("Logged out.");const rs2=$("recommendedSection");if(rs2)rs2.classList.add("hidden");recoData=null;recoGreeted=false;return;}
  $("loginModal").classList.remove("hidden");}
 function closeLogin(){$("loginModal").classList.add("hidden");}
 function openRegister(){$("registerModal").classList.remove("hidden");}
@@ -15,14 +15,14 @@ async function doLogin(){const r=await fetch("/v1/auth/login",{method:"POST",hea
  const data=await r.json().catch(()=>({}));
  if(r.status!==200){$("loginError").textContent=data.detail||"Login failed";return;}
  $("loginError").textContent="";setSession(data);closeLogin();openChat();
- bubble("Welcome back, "+data.name+". You are logged in.","sys");toast("Welcome back, "+data.name);}
+ bubble("Welcome back, "+data.name+". You are logged in.","sys");toast("Welcome back, "+data.name);recoGreeted=false;loadRecommendations().then(()=>greetWithRecommendation());}
 async function doRegister(){
  const r=await fetch("/v1/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({business_name:$("regName").value,email:$("regEmail").value,password:$("regPass").value})});
  const data=await r.json().catch(()=>({}));
  if(r.status!==200){$("regError").textContent=data.detail||"Registration failed";return;}
  $("regError").textContent="";setSession(data);closeRegister();toast("Account created. Welcome, "+data.name);
- openChat();bubble("Welcome, "+data.name+". Your store account is registered in the database.","sys");}
+ openChat();bubble("Welcome, "+data.name+". Your store account is registered in the database.","sys");recoGreeted=false;loadRecommendations().then(()=>greetWithRecommendation());}
 renderUser();
 
 /* ---- Session expiry (stale key after redeploy/DB reset) ---- */
@@ -34,6 +34,7 @@ function sessionExpired(){
 
 /* ---- Floating chat widget ---- */
 function openChat(){$("chatPanel").classList.remove("hidden");$("chatLauncher").classList.add("hidden");
+ if(key()&&typeof greetWithRecommendation==="function")greetWithRecommendation();
  const b=$("chatBox");b.scrollTop=b.scrollHeight;const m=$("msg");if(m)m.focus();}
 function closeChat(){$("chatPanel").classList.add("hidden");$("chatLauncher").classList.remove("hidden");}
 function toggleChat(){if($("chatPanel").classList.contains("hidden"))openChat();else closeChat();}
@@ -111,6 +112,11 @@ function stars(r){
  return s;
 }
 const PRODUCTS={};
+function productImg(p,m,size){
+ const alt=(p.name||"Product").replace(/"/g,"");
+ return '<img class="product-photo" src="'+((window.PRODUCT_IMAGES||{})[p.product_id]||("/static/images/"+p.product_id+".jpg"))+'" alt="'+alt+'" loading="lazy" '+
+  'onerror="this.outerHTML=iconSvg(\''+m.icon+'\','+(size||110)+')">';
+}
 function renderProducts(list){
  const grid=$("productGrid");grid.innerHTML="";
  list.forEach(p=>{
@@ -120,7 +126,7 @@ function renderProducts(list){
   card.className="product-card";card.dataset.category=m.cat;card.dataset.name=(p.name||"").toLowerCase();
   const low=p.stock>0&&p.stock<=15;
   card.innerHTML=
-   '<div class="product-img">'+iconSvg(m.icon,110)+'</div>'+
+   '<div class="product-img">'+productImg(p,m,110)+'</div>'+
    '<div class="product-body">'+
     '<p class="product-brand">'+m.brand+'</p>'+
     '<h3></h3>'+
@@ -148,10 +154,12 @@ async function loadProducts(){
 }
 
 /* ---- Category tiles + hero ---- */
+const CAT_IMG={audio:"prod_earbuds",charging:"prod_powerbank",computing:"prod_keyboard",
+ gaming:"prod_controller",mobile:"prod_case",smarthome:"prod_speaker",wearables:"prod_watch"};
 function renderCatTiles(){
  $("catTiles").innerHTML=CATEGORIES.map(c=>
   '<button class="cat-tile" data-cat="'+c.id+'" onclick="filterProducts(\''+c.id+'\',this)">'+
-  iconSvg(c.id,54)+'<span>'+c.label+'</span></button>').join("");
+  '<img class="cat-photo" src="'+((window.PRODUCT_IMAGES||{})[CAT_IMG[c.id]]||("/static/images/"+CAT_IMG[c.id]+".jpg"))+'" alt="'+c.label+'" loading="lazy" onerror="this.outerHTML=iconSvg(\''+c.id+'\',54)"><span>'+c.label+'</span></button>').join("");
 }
 let heroIndex=0,heroTimer=null;
 function showSlide(i){
@@ -162,9 +170,9 @@ function showSlide(i){
  document.querySelectorAll("#heroDots button").forEach((d,j)=>d.classList.toggle("active",j===heroIndex));
 }
 function initHero(){
- $("heroVisual1").innerHTML=iconSvg("keyboard",300);
- $("heroVisual2").innerHTML=iconSvg("earbuds",300);
- $("heroVisual3").innerHTML=iconSvg("watch",300);
+ $("heroVisual1").innerHTML='<img class="hero-photo" src="'+((window.PRODUCT_IMAGES||{})["prod_keyboard"]||"/static/images/prod_keyboard.jpg")+' alt="KeyForge Mechanical Keyboard" onerror="this.outerHTML=iconSvg(\'keyboard\',300)">';
+ $("heroVisual2").innerHTML='<img class="hero-photo" src="'+((window.PRODUCT_IMAGES||{})["prod_earbuds"]||"/static/images/prod_earbuds.jpg")+' alt="AeroBuds Pro Wireless Earbuds" onerror="this.outerHTML=iconSvg(\'earbuds\',300)">';
+ $("heroVisual3").innerHTML='<img class="hero-photo" src="'+((window.PRODUCT_IMAGES||{})["prod_watch"]||"/static/images/prod_watch.jpg")+' alt="FitTrack Series 8 Smartwatch" onerror="this.outerHTML=iconSvg(\'watch\',300)">';
  const slides=document.querySelectorAll("[data-slide]");
  $("heroDots").innerHTML=Array.from(slides).map((_,i)=>
   '<button aria-label="Slide '+(i+1)+'" onclick="showSlide('+i+');restartHero()"></button>').join("");
@@ -345,9 +353,53 @@ function cartCheckout(){
  renderCart();toast("Demo order "+orderId+" confirmed.");
 }
 
+/* ---- Proactive recommendations (vector DB, no prompt needed) ---- */
+let recoData=null,recoGreeted=false;
+async function loadRecommendations(){
+ const sec=$("recommendedSection");
+ if(!key()){sec.classList.add("hidden");return null;}
+ try{
+  const r=await fetch("/v1/recommendations",{headers:{"X-API-Key":key()}});
+  if(r.status===401){sec.classList.add("hidden");return null;}  // silent, no login loop
+  const d=await r.json().catch(()=>({}));
+  const recs=d.recommendations||[];
+  if(!recs.length){sec.classList.add("hidden");return null;}
+  recoData=d;
+  const grid=$("recoGrid");grid.innerHTML="";
+  recs.forEach(p=>{
+   const m=metaFor(p);
+   PRODUCTS[p.product_id]={name:p.name,price:p.price_pkr,stock:p.stock};
+   const card=document.createElement("article");
+   card.className="product-card reco-card";
+   card.innerHTML='<div class="product-img">'+productImg(p,m,110)+'</div>'+
+    '<div class="product-body"><p class="product-brand">'+m.brand+'</p><h3></h3>'+
+    '<p class="price">'+rs(p.price_pkr)+'</p>'+
+    '<p class="reco-why"></p>'+
+    '<button class="btn btn-outline-pill btn-block" '+(p.stock<=0?"disabled":"")+
+    ' onclick="addToCart(\''+p.product_id+'\')">Add to cart</button></div>';
+   card.querySelector("h3").textContent=p.name;
+   card.querySelector(".reco-why").textContent=p.reason||"Recommended for you";
+   grid.appendChild(card);
+  });
+  sec.classList.remove("hidden");
+  return d;
+ }catch(e){sec.classList.add("hidden");return null;}
+}
+async function greetWithRecommendation(){
+ if(recoGreeted||!key())return;
+ recoGreeted=true;
+ const d=recoData||await loadRecommendations();
+ if(d&&d.recommendations&&d.recommendations.length){
+  const top=d.recommendations[0];
+  bubble("Welcome back! Based on what you looked at, you may like the "+top.name+
+   " ("+rs(top.price_pkr)+"). "+(top.reason||"")+" Want me to add it to your cart?","bot");
+ }
+}
+
 /* ---- Init ---- */
 renderCatTiles();
 initHero();
 renderCart();
 loadHealth();
 loadProducts();
+if(key())loadRecommendations();

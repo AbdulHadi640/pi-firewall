@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShopBot — Prompt Injection Firewall</title>
-<link rel="stylesheet" href="/static/styles.css?v=8">
+<link rel="stylesheet" href="/static/styles.css?v=9">
 </head>
 <body id="top">
 
@@ -83,6 +83,13 @@
   <!-- Category tiles -->
   <section class="container">
     <div class="cat-tiles" id="catTiles"></div>
+  </section>
+
+  <!-- Proactive recommendations from vector DB (login only) -->
+  <section id="recommendedSection" class="section container hidden">
+    <div class="section-head"><h2>Recommended for you</h2></div>
+    <p class="muted small" id="recoReason">Picked for you from our knowledge base.</p>
+    <div class="product-grid" id="recoGrid"></div>
   </section>
 
   <!-- Products -->
@@ -293,6 +300,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/static/app.js?v=8"></script>
+<script src="/static/images.js?v=9"></script>
+<script src="/static/app.js?v=9"></script>
 </body>
 </html>

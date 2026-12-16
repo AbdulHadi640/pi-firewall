@@ -87,6 +87,9 @@ def init_db():
         cols = [r[1] for r in c.execute("PRAGMA table_info(businesses)")]
         if "password_hash" not in cols:
             c.execute("ALTER TABLE businesses ADD COLUMN password_hash TEXT")
+        chunk_cols = [r[1] for r in c.execute("PRAGMA table_info(document_chunks)")]
+        if "user_id" not in chunk_cols:
+            c.execute("ALTER TABLE document_chunks ADD COLUMN user_id TEXT")
         c.execute("INSERT OR IGNORE INTO businesses(business_id,name,email,plan,plan_status,rate_limit_per_min) VALUES(?,?,?,?,?,?)",
                   (DEMO_BUSINESS_ID, "ShopBot Demo Store", "demo@example.com", "demo", "active", 60))
         # Demo login: demo@example.com / demo1234 (demo only)
@@ -127,6 +130,14 @@ def init_db():
                 ("policies", "Return policy: items can be returned within 7 days with receipt. Delivery in Sargodha within 2 working days, fee Rs 250.")]:
                 c.execute("INSERT INTO document_chunks(business_id,title,chunk_text,embedding_json) VALUES(?,?,?,?)",
                           (DEMO_BUSINESS_ID, title, text, json.dumps(embed(text))))
+
+        if not c.execute("SELECT 1 FROM document_chunks WHERE business_id=? AND user_id=?",
+                         (DEMO_BUSINESS_ID, "demo@example.com")).fetchone():
+            pref = ("User preference: likes audio products, wireless earbuds and headphones, "
+                    "fitness smartwatch, budget under Rs 15000, previously bought Wireless Mouse.")
+            c.execute("INSERT INTO document_chunks(business_id,title,chunk_text,embedding_json,user_id)"
+                      " VALUES(?,?,?,?,?)",
+                      (DEMO_BUSINESS_ID, "user-preference", pref, json.dumps(embed(pref)), "demo@example.com"))
 
 def verify_api_key(key: str | None):
     """Return business dict or None. API_AUTH_DISABLED=1 is a local-test escape hatch."""
@@ -223,8 +234,13 @@ def business_lookup(business_id: str, query: str) -> dict:
             "SELECT product_id,name,price_pkr,stock FROM products WHERE business_id=?", (business_id,))]
         policies = [dict(r) for r in c.execute(
             "SELECT policy_type,policy_text FROM policies WHERE business_id=?", (business_id,))]
-    matched_products = [p for p in products if any(w in q for w in p["name"].lower().split())] or \
-        ([p for p in products if "mouse" in q and "mouse" in p["name"].lower()])
+    # Score by distinctive name words so "wireless earbuds" does not match mouse.
+    stop = {"wireless", "pro", "usb", "usb-c", "series", "8", "100w", "1.5m", "1080p", "20000mah"}
+    def _score(p):
+        words = [w.strip(".,") for w in p["name"].lower().split()]
+        return sum(2 if w not in stop else 1 for w in words if w in q)
+    scored = sorted((( _score(p), p) for p in products), key=lambda x: -x[0])
+    matched_products = [p for sc, p in scored if sc >= 2][:3]
     matched_policies = [p for p in policies if p["policy_type"] in q or
                         ("return" in q and p["policy_type"] == "return") or
                         ("deliver" in q and p["policy_type"] == "delivery") or
@@ -354,6 +370,54 @@ def register(business_name: str, email: str, password: str) -> dict:
         "key_hash": hash_key(api_key), "label": "registration key"})
     return {"business_id": business_id, "name": business_name or "My Store",
             "email": email, "plan": "starter", "api_key": api_key}
+
+def save_user_data(business_id: str, user_id: str, text: str, scan_fn) -> dict:
+    """Store user preference/history chunk in vector DB, user-scoped.
+    Scanned by firewall first; PII (phone/email/card/CNIC) is rejected."""
+    init_db()
+    verdict = scan_fn(text)
+    if verdict.get("action") in ("block", "sanitize"):
+        return {"saved": False, "reason": "blocked_by_firewall", "score": verdict.get("score")}
+    pii = find_pii(text)
+    if pii:
+        return {"saved": False, "reason": "pii_not_allowed_in_vector_db", "pii_types": pii}
+    emb = embed(text)
+    with _lock, _conn() as c:
+        c.execute("INSERT INTO document_chunks(business_id,title,chunk_text,embedding_json,user_id)"
+                  " VALUES(?,?,?,?,?)",
+                  (business_id, "user-preference", text, json.dumps(emb), user_id))
+    supabase_sync.insert("document_chunks", {"business_id": business_id, "title": "user-preference",
+        "chunk_text": text, "embedding": emb + [0.0] * (384 - len(emb)), "user_id": user_id})
+    return {"saved": True, "user_id": user_id}
+
+def recommendations(business: dict, scan_fn) -> dict:
+    """Proactive: without any user prompt, read this user's vector chunks,
+    embed them, and match catalogue products by similarity."""
+    init_db()
+    business_id, user_id = business["business_id"], business.get("email") or business_id
+    with _conn() as c:
+        rows = [dict(r) for r in c.execute(
+            "SELECT chunk_text,embedding_json FROM document_chunks WHERE business_id=? AND user_id=?",
+            (business_id, user_id))]
+    based_on = []
+    qvec = [0.0] * _DIM
+    for r in rows:
+        verdict = scan_fn(r["chunk_text"])
+        if verdict.get("action") in ("block", "sanitize"):
+            continue
+        based_on.append(r["chunk_text"])
+        for i, v in enumerate(json.loads(r["embedding_json"])):
+            qvec[i] += v
+    if not based_on:
+        qvec = embed("popular audio gaming accessories")
+    norm = math.sqrt(sum(v * v for v in qvec)) or 1.0
+    qvec = [v / norm for v in qvec]
+    products = list_products(business_id)["products"]
+    scored = sorted(products, key=lambda p: -_cosine(qvec, embed(p["name"])))
+    recs = [{**p, "reason": "Matched to your saved preferences in the vector database"}
+            for p in scored[:4] if p.get("stock", 0) > 0]
+    return {"business_id": business_id, "user_id": user_id,
+            "based_on": based_on, "recommendations": recs}
 
 # --------------------------------------------------------------- demo checkout
 def demo_checkout(business_name: str, email: str, plan: str, card_number: str, password: str = "demo1234") -> dict:

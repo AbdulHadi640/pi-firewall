@@ -300,6 +300,18 @@ def auth_register(body: RegisterRequest):
     except ValueError as error:
         raise HTTPException(422, str(error))
 
+@app.get("/v1/recommendations")
+def recommendations(business=Depends(require_business)):
+    """No prompt needed: user data is read from vector DB proactively."""
+    return product.recommendations(business, _scan_text)
+
+class UserDataRequest(BaseModel):
+    text: str
+
+@app.post("/v1/user-data")
+def save_user_data(body: UserDataRequest, business=Depends(require_business)):
+    return product.save_user_data(business["business_id"], business.get("email"), body.text, _scan_text)
+
 @app.post("/v1/auth/login")
 def auth_login(body: LoginRequest):
     result = product.login(body.email, body.password)
