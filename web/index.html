@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShopBot — Prompt Injection Firewall</title>
-<link rel="stylesheet" href="/static/styles.css?v=21">
+<link rel="stylesheet" href="/static/styles.css?v=22">
 </head>
 <body id="top">
 
@@ -315,6 +315,10 @@
   </details>
 
   <div class="chat-input-row">
+    <label class="attach-btn" title="Upload PDF/TXT/HTML for indirect injection scan">
+      <input id="chatFile" type="file" accept=".pdf,.txt,.html,.htm" hidden onchange="chatUpload(this)">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.5l-8.5 8.5a5.5 5.5 0 0 1-7.8-7.8L13 5a3.7 3.7 0 0 1 5.2 5.2l-8.2 8.2a1.8 1.8 0 0 1-2.6-2.6L14 9.2"/></svg>
+    </label>
     <input id="msg" placeholder="Type your message" onkeydown="if(event.key==='Enter')chatDemo()">
     <button class="send-btn" onclick="chatDemo()" aria-label="Send message">
       <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></svg>
@@ -325,7 +329,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/static/images.js?v=21"></script>
-<script src="/static/app.js?v=21"></script>
+<script src="/static/images.js?v=22"></script>
+<script src="/static/app.js?v=22"></script>
 </body>
 </html>

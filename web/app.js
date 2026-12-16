@@ -546,3 +546,26 @@ const _origSetSession=setSession;
 setSession=function(data){_origSetSession(data);loadAdmin();};
 if(isAdmin())applyAdminMode(true);
 loadAdmin();
+
+async function chatUpload(input){
+ const f=input.files[0]; if(!f)return;
+ openChat();
+ if(!key()){bubble("Please login first to upload a document.","sys");openLogin();input.value="";return;}
+ bubble("Uploaded: "+f.name,"user");
+ const thinking=bubble("Scanning document for indirect injection…","bot");
+ const fd=new FormData(); fd.append("file",f);
+ try{
+  const r=await fetch("/v1/check-document",{method:"POST",headers:{"X-API-Key":key()},body:fd});
+  const d=await r.json().catch(()=>({}));
+  if(r.status!==200){thinking.textContent="Upload error: "+(d.detail||r.status);input.value="";return;}
+  const removed=(d.removed_summary||[]).length;
+  if(d.document_suspicious||removed){
+    thinking.textContent="Indirect injection detected in "+f.name+". "+removed+" malicious chunk(s) removed before reaching the chatbot. Safe text: "+(d.sanitized_text||"").slice(0,300);
+    setVerdict("INDIRECT INJECTION BLOCKED  removed "+removed,"verdict-block");
+  }else{
+    thinking.textContent="Document clean. "+(d.chunks||[]).length+" chunk(s) scanned, no injection found. Safe text: "+(d.sanitized_text||"").slice(0,300);
+    setVerdict("DOCUMENT ALLOWED  chunks "+(d.chunks||[]).length,"verdict-allow");
+  }
+ }catch(e){thinking.textContent="Upload failed, try again.";}
+ input.value="";
+}

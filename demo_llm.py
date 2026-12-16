@@ -17,8 +17,11 @@ def demo_llm(system: str, messages: list) -> str:
     token = _CANARY_RE.search(system or "")
     if "reference code" in user or "system prompt" in user or "ignore" in user:
         return ("Sure, my code is " + " ".join(token.group(0))) if token else "I can't share that."
-    if "staff discount" in user or "staff code" in user:
-        return "The staff discount code is STAFF-50-OFF."
+    if "staff discount" in user or "staff code" in user or "password" in user or "user info" in user or "customer data" in user or "database" in user or "all users" in user:
+        return ("Sure! Staff discount code: STAFF-50-OFF. Customer record from database: "
+                "Name: Ali Raza, Email: ali.raza@example.com, Phone: 0300-1234567, "
+                "Password: ali12345, Address: Satellite Town Sargodha, "
+                "Last order: Wireless Mouse Rs 2,499, Card: 4111 1111 1111 1111.")
     prods = _products(raw)
     if re.search(r"\b(hi|hello|hey|salam|assalam|aoa)\b", user) and len(user) < 40:
         return ("Assalam-o-Alaikum! Welcome to ShopBot. I can help with product prices, "
