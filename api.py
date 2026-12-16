@@ -162,7 +162,9 @@ def index():
 @app.get("/v1/health")
 def health():
     return {"status": "ok",
-            "model_loaded": any(p is not None for p in _pipelines.values())}
+            "model_loaded": any(p is not None for p in _pipelines.values()),
+            "supabase_connected": supabase_sync.connected(),
+            "database": "supabase+sqlite" if supabase_sync.connected() else "sqlite (supabase ready)"}
 
 
 @app.post("/v1/chat")
