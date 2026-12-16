@@ -87,9 +87,13 @@ async function buy(){
     card_number:document.getElementById("coCard").value, plan};
   const r=await fetch("/v1/demo-checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
   const d=await r.json(); const out=document.getElementById("coResult");
-  if(r.status===200){out.textContent="Success. Account created, plan "+d.plan+" active. Redirecting to store...";
+  if(r.status===200){
     if(d.api_key){localStorage.setItem("pf_api_key",d.api_key);localStorage.setItem("pf_name",body.business_name);}
-    setTimeout(()=>location.href="/",1200);}
+    out.innerHTML="<b>Success.</b> Account created, plan "+d.plan+" active.<br>"+
+      "Your API key (save it now, shown once):<br><code>"+d.api_key+"</code><br>"+
+      "Use it in header <code>X-API-Key</code> with POST /v1/check-input before your model. "+
+      '<a href="/">Go to store</a>';
+  }
   else out.textContent="Error "+r.status+": "+(d.detail||JSON.stringify(d));
 }
 </script>
