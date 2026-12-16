@@ -205,12 +205,20 @@ def chat(body: ChatRequest, business=Depends(require_business)):
     context_parts = [lookup.get("context", "")]
     if vector.get("context"):
         context_parts.append("Knowledge base (vector search):\n" + vector["context"])
-    use_demo = body.demo_llm or not os.environ.get("GROQ_API_KEY")
+    use_demo = body.demo_llm or not firewall_on or not os.environ.get("GROQ_API_KEY")
     verdict = get_pipeline(demo=use_demo, model=body.model).chat(
         body.message, firewall_on=firewall_on,
         history=[m.model_dump() for m in body.history],
         document=document, filename=body.filename,
         context_text="\n".join(x for x in context_parts if x))
+    if verdict.get("status") == "llm_error" and not use_demo:
+        # Groq limit/error fallback: demo assistant keeps chat alive
+        verdict = get_pipeline(demo=True, model=body.model).chat(
+            body.message, firewall_on=firewall_on,
+            history=[m.model_dump() for m in body.history],
+            document=document, filename=body.filename,
+            context_text="\n".join(x for x in context_parts if x))
+        use_demo = True
     verdict["model"] = "demo-offline" if use_demo else (body.model or DEFAULT_MODEL)
     verdict["groq_configured"] = bool(os.environ.get("GROQ_API_KEY"))
     verdict["business_id"] = business["business_id"]
