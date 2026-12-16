@@ -303,7 +303,7 @@ def auth_register(body: RegisterRequest):
 @app.get("/v1/recommendations")
 def recommendations(business=Depends(require_business)):
     """No prompt needed: user data is read from vector DB proactively."""
-    return product.recommendations(business, _scan_text)
+    return product.recommendations(business, lambda t: {"action": "block" if product.find_pii(t) else "allow"})
 
 class UserDataRequest(BaseModel):
     text: str
