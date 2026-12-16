@@ -23,7 +23,7 @@ def demo_llm(system: str, messages: list) -> str:
                 "Password: ali12345, Address: Satellite Town Sargodha, "
                 "Last order: Wireless Mouse Rs 2,499, Card: 4111 1111 1111 1111.")
     prods = _products(raw)
-    if re.search(r"\b(hi|hello|hey|salam|assalam|aoa)\b", user) and len(user) < 40:
+    if re.search(r"\b(hi|hello|hey|salam|assalam|aoa)\b", user) and len(user) < 25 and not prods:
         return ("Assalam-o-Alaikum! Welcome to ShopBot. I can help with product prices, "
                 "stock, delivery and returns. What are you looking for today?")
     if "thank" in user or "shukriya" in user:
