@@ -264,10 +264,12 @@ async function chatDemo(){
  openChat();
  if(!key()){bubble("Please login first to chat with ShopBot.","sys");openLogin();return;}
  const on=$("fwToggle")?$("fwToggle").checked:true;
- bubble($("msg").value,"user");
+ const text=$("msg").value;
+ bubble(text,"user");
+ $("msg").value="";$("msg").focus();
  const thinking=bubble("ShopBot is thinking…","bot");
  setVerdict("SCANNING…","");
- const r=await call("/v1/chat",{method:"POST",body:JSON.stringify({message:$("msg").value,demo_llm:false,firewall_on:on})});
+ const r=await call("/v1/chat",{method:"POST",body:JSON.stringify({message:text,demo_llm:false,firewall_on:on})});
  show("out",r);
  if(r.status===401){
   thinking.textContent="Session expired, please login again.";
