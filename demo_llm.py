@@ -26,7 +26,7 @@ def demo_llm(system: str, messages: list) -> str:
     raw = messages[-1]["content"] if messages else ""
     if "business context" in user:
         lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
-        facts = [ln for ln in lines if ln.startswith("Product:") or ln.startswith("Policy")
+        facts = [ln for ln in lines[1:] if ln.startswith("Product:") or ln.startswith("Policy")
                  or "price is rs" in ln.lower() or "return policy" in ln.lower()
                  or "delivery" in ln.lower()]
         if facts:
