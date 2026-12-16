@@ -218,3 +218,87 @@ code{background:#f3f4f6;padding:2px 6px;border-radius:6px}
 
 .admin-table{width:100%;border-collapse:collapse;font-size:14px;margin:10px 0 22px}
 .admin-table th,.admin-table td{border-bottom:1px solid #e5e7eb;padding:8px;text-align:left}
+
+/* ===== Full UI review fixes v16 ===== */
+html,body{overflow-x:hidden;max-width:100%}
+img,svg{max-width:100%}
+pre,code{white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word}
+.doc-card pre,.result,.chat-tech pre{overflow:hidden;overflow-x:hidden;white-space:pre-wrap;overflow-wrap:anywhere;word-break:break-word;line-height:1.55}
+.chat-tech pre{overflow-y:auto}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em}
+.btn{border-radius:999px}
+.text-link{border:1px solid #111;border-radius:999px;padding:12px 24px;text-decoration:none;background:#fff}
+.text-link:hover{background:#111;color:#fff}
+.link-btn{border:1px solid var(--line);border-radius:999px;padding:5px 12px;text-decoration:none;background:#fff;color:#374151}
+.link-btn:hover{border-color:#111;color:#111}
+.db-line{line-height:1.8}
+.chat-close{flex:none;width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.chat-close:hover{background:var(--gray);color:#111}
+.fw-switch{margin:0;flex:none}
+.searchbar svg{flex:none}
+.searchbar input{min-width:0}
+.user-box{max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.header-links{flex-wrap:wrap;justify-content:flex-end}
+.nav-row{scrollbar-width:none;-ms-overflow-style:none}
+.nav-row::-webkit-scrollbar{display:none}
+.chat-box,.cart-drawer,.modal-card,.chat-tech pre{scrollbar-width:thin;scrollbar-color:#d1d5db transparent}
+.chat-box::-webkit-scrollbar,.cart-drawer::-webkit-scrollbar,.modal-card::-webkit-scrollbar{width:6px}
+.chat-box::-webkit-scrollbar-thumb,.cart-drawer::-webkit-scrollbar-thumb,.modal-card::-webkit-scrollbar-thumb{background:#d1d5db;border-radius:999px}
+.chat-suggested{flex-direction:row;flex-wrap:wrap;gap:8px;max-height:none;overflow:visible;padding:8px 16px}
+.chat-suggested button{border:1px solid var(--line);border-radius:999px;padding:7px 13px;color:#374151;background:#fff;font-size:13px}
+.chat-suggested button:hover{border-color:#111;text-decoration:none}
+.chat-suggested .suggest-danger{border-color:#fecaca;color:var(--red)}
+.chat-verdict{overflow-wrap:anywhere;line-height:1.5}
+.toast{max-width:calc(100vw - 32px);text-align:center;line-height:1.45}
+.docs-grid{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+.doc-card{min-width:0}
+.doc-card b{font-size:15px}
+#adminCounts .doc-card b{font-size:28px;display:block}
+#adminCounts .doc-card p{color:var(--muted);margin:4px 0 0;text-transform:capitalize}
+#adminSection h3{margin:26px 0 6px;font-size:20px}
+.table-wrap{width:100%;overflow:hidden}
+.admin-table{table-layout:auto;width:100%}
+.admin-table th{background:var(--gray);font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.admin-table th,.admin-table td{overflow-wrap:anywhere;word-break:break-word;vertical-align:top}
+.product-body h3{overflow-wrap:anywhere}
+.cat-tile span{text-align:center;line-height:1.3;overflow-wrap:anywhere}
+.hero-actions{flex-wrap:wrap}
+input,textarea{font-size:16px}
+@media(max-width:720px){
+ .container{padding:0 16px}
+ .header-row{gap:10px;padding-top:14px}
+ .logo{font-size:24px}
+ .header-links{gap:8px}
+ .header-links>a{font-size:14px}
+ .btn-sm{padding:7px 13px;font-size:13px}
+ .user-box{display:none}
+ .nav-row{gap:20px}
+ .section-head h2{font-size:26px}
+ .hero-desc{font-size:16px}
+ .cat-tiles{gap:10px;margin-top:24px}
+ .cat-tile{padding:16px 6px 12px;font-size:12px;gap:8px}
+ .cat-photo{width:54px;height:54px}
+ .product-body{padding:13px}
+ .product-body h3{font-size:15px}
+ .price{font-size:17px}
+ .product-photo{height:150px}
+ .info-grid{gap:12px;margin-top:28px}
+ .modal{padding:12px}
+ .modal-card{padding:22px 18px}
+ .cart-drawer{width:min(420px,100vw);padding:20px 16px}
+ .cart-item{grid-template-columns:1fr auto;gap:6px 10px}
+ .chat-panel{width:100%;height:100dvh}
+ .chat-launcher{padding:13px 20px;font-size:15px}
+ .admin-table{font-size:12px}
+ .admin-table th,.admin-table td{padding:6px 5px}
+ .plan{padding:24px 20px}
+ .plan-price{font-size:29px}
+ .card{padding:22px 18px}
+ .footer-grid{gap:22px}
+}
+@media(max-width:400px){
+ .product-grid{grid-template-columns:repeat(2,1fr);gap:10px}
+ .filter-tabs{gap:6px}
+ .tab{padding:7px 12px;font-size:13px}
+ .hero-text h1{font-size:34px}
+}

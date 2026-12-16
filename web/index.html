@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShopBot — Prompt Injection Firewall</title>
-<link rel="stylesheet" href="/static/styles.css?v=14">
+<link rel="stylesheet" href="/static/styles.css?v=16">
 </head>
 <body id="top">
 
@@ -120,13 +120,13 @@
 
   </main>
 
-<section id="adminSection" class="section hidden">
+<section id="adminSection" class="section container hidden">
   <h2>Admin Dashboard</h2>
   <p class="muted">Admin only. Businesses, usage, firewall logs detail.</p>
   <div id="adminCounts" class="docs-grid"></div>
-  <h3>Businesses</h3><div id="adminBusinesses"></div>
-  <h3>Firewall logs (latest 100)</h3><div id="adminLogs" style="overflow:auto"></div>
-  <h3>Usage by endpoint</h3><div id="adminUsage"></div>
+  <h3>Businesses</h3><div id="adminBusinesses" class="table-wrap"></div>
+  <h3>Firewall logs (latest 100)</h3><div id="adminLogs" class="table-wrap"></div>
+  <h3>Usage by endpoint</h3><div id="adminUsage" class="table-wrap"></div>
 </section>
 <footer class="site-footer">
   <div class="container footer-grid">
@@ -240,7 +240,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/static/images.js?v=14"></script>
-<script src="/static/app.js?v=14"></script>
+<script src="/static/images.js?v=16"></script>
+<script src="/static/app.js?v=16"></script>
 </body>
 </html>
