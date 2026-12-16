@@ -24,7 +24,7 @@ RUN pip install --no-cache-dir torch \
  && pip install --no-cache-dir -r requirements.txt
 
 COPY api.py canaray.py demo_llm.py hadi_adapter.py llm_connector.py onnx_predict.py pipeline.py \
-     product.py download_model.py request_log.py config.yaml ./
+     product.py supabase_sync.py download_model.py request_log.py config.yaml ./
 COPY web/ web/
 COPY detection/ detection/
 COPY firewall/ firewall/
