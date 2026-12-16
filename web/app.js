@@ -267,7 +267,7 @@ async function chatDemo(){
  bubble($("msg").value,"user");
  const thinking=bubble("ShopBot is thinking…","bot");
  setVerdict("SCANNING…","");
- const r=await call("/v1/chat",{method:"POST",body:JSON.stringify({message:$("msg").value,demo_llm:true,firewall_on:on})});
+ const r=await call("/v1/chat",{method:"POST",body:JSON.stringify({message:$("msg").value,demo_llm:false,firewall_on:on})});
  show("out",r);
  if(r.status===401){
   thinking.textContent="Session expired, please login again.";
@@ -419,21 +419,61 @@ loadProducts();
 if(key())loadRecommendations();
 
 function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function adminTab(name,btn){
+  document.querySelectorAll("[data-admin-tab]").forEach(t=>t.classList.toggle("active",t.dataset.adminTab===name));
+  document.querySelectorAll("[data-admin-panel]").forEach(pn=>pn.classList.toggle("active",pn.dataset.adminPanel===name));
+}
+function adminEmpty(msg){return '<div class="admin-empty">'+esc(msg)+'</div>';}
+function adminTime(t){
+  if(!t)return "";
+  const d=new Date(String(t).replace(" ","T"));
+  if(isNaN(d))return String(t);
+  return d.toLocaleDateString("en-GB",{day:"2-digit",month:"short"})+" "+
+         d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+}
+function adminScore(score){
+  if(score==null||score==="")return '<span class="muted">—</span>';
+  const v=Math.max(0,Math.min(1,Number(score)||0));
+  const cls=v>=0.7?"score-high":(v>=0.3?"score-mid":"score-low");
+  return '<span class="score-cell"><span class="score-track"><span class="score-fill '+cls+'" style="width:'+Math.round(v*100)+'%"></span></span><b>'+v.toFixed(3)+'</b></span>';
+}
+function adminLogRows(logs){
+  if(!logs.length)return adminEmpty("No firewall logs yet. Run a chat or API check and it will appear here.");
+  return '<table class="admin-table logs-table"><thead><tr><th>Time</th><th>Action</th><th>Score</th><th>Endpoint</th><th>Business</th><th>Reason / rules</th><th>ms</th></tr></thead><tbody>'+
+    logs.map(l=>{
+      const cls=l.action==="block"?"log-block":(l.action==="allow"?"log-allow":"log-other");
+      const rules=Array.isArray(l.matched_rules)?l.matched_rules.join(", "):(l.matched_rules||"");
+      const detail=[l.reason,rules].filter(Boolean).join(" · ");
+      return '<tr><td class="nowrap muted">'+esc(adminTime(l.created_at))+'</td>'+
+        '<td><span class="log-action '+cls+'">'+esc(l.action||"")+'</span></td>'+
+        '<td>'+adminScore(l.score)+'</td>'+
+        '<td><code class="endpoint-code">'+esc(l.endpoint||"")+'</code></td>'+
+        '<td class="muted">'+esc(l.business_id||"")+'</td>'+
+        '<td class="muted">'+esc(detail)+'</td>'+
+        '<td class="muted">'+(l.latency_ms==null?"—":Math.round(l.latency_ms))+'</td></tr>';
+    }).join("")+'</tbody></table>';
+}
 async function loadAdminProducts(){
   const box=$("adminProducts");if(!box)return;
   try{
     const r=await fetch("/v1/products");const d=await r.json();
     const list=d.products||[];
-    box.innerHTML='<table class="admin-table"><tr><th></th><th>Product</th><th>Price (Rs)</th><th>Stock</th><th></th></tr>'+
+    if(!list.length){box.innerHTML=adminEmpty("No products in the database yet.");return;}
+    box.innerHTML='<table class="admin-table products-table"><thead><tr><th>Product</th><th>Price</th><th>Stock</th><th>Status</th><th></th></tr></thead><tbody>'+
       list.map(pr=>{
         const img=(window.PRODUCT_IMAGES||{})[pr.product_id]||("/static/images/"+pr.product_id+".jpg");
-        return '<tr><td><img class="admin-thumb" src="'+img+'" alt=""></td>'+
-        '<td><b>'+esc(pr.name)+'</b><br><span class="muted small">'+esc(pr.product_id)+'</span></td>'+
-        '<td><input class="admin-input" type="number" min="0" id="price-'+pr.product_id+'" value="'+pr.price_pkr+'"></td>'+
+        const stock=Number(pr.stock)||0;
+        const status=stock<=0?'<span class="stock-pill stock-out">Out of stock</span>'
+          :(stock<=15?'<span class="stock-pill stock-low-pill">Low · '+stock+' left</span>'
+          :'<span class="stock-pill stock-ok">In stock</span>');
+        return '<tr><td><div class="admin-product-cell"><img class="admin-thumb" src="'+img+'" alt="">'+
+          '<div><b>'+esc(pr.name)+'</b><span class="muted small">'+esc(pr.product_id)+'</span></div></div></td>'+
+        '<td><span class="price-input"><span>Rs</span><input class="admin-input" type="number" min="0" id="price-'+pr.product_id+'" value="'+pr.price_pkr+'"></span></td>'+
         '<td><input class="admin-input admin-input-sm" type="number" min="0" id="stock-'+pr.product_id+'" value="'+pr.stock+'"></td>'+
-        '<td><button class="btn btn-black btn-sm btn-pill" onclick="saveAdminProduct(\''+pr.product_id+'\')">Save</button></td></tr>';
-      }).join("")+'</table>';
-  }catch(e){box.innerHTML='<p class="muted">Products could not be loaded.</p>';}
+        '<td>'+status+'</td>'+
+        '<td class="admin-save-cell"><button class="btn btn-black btn-sm btn-pill" onclick="saveAdminProduct(\''+pr.product_id+'\')">Save</button></td></tr>';
+      }).join("")+'</tbody></table>';
+  }catch(e){box.innerHTML=adminEmpty("Products could not be loaded.");}
 }
 async function saveAdminProduct(id){
   const price=Number($("price-"+id).value), stock=Number($("stock-"+id).value);
@@ -447,23 +487,58 @@ async function loadAdmin(){
   const sec=$("adminSection"); if(!sec) return;
   if(!key()){applyAdminMode(false);return;}
   if(isAdmin())applyAdminMode(true);
+  const btn=$("adminRefreshBtn");
+  if(btn){btn.disabled=true;btn.classList.add("spinning");}
   try{
     const r=await call("/v1/admin/overview");
     if(r.status!==200){localStorage.removeItem("pf_admin");applyAdminMode(false);return;}
     const d=r.data; localStorage.setItem("pf_admin","1"); applyAdminMode(true);
-    $("adminCounts").innerHTML=Object.entries(d.counts||{}).map(([k,v])=>'<div class="doc-card admin-count"><b>'+esc(v)+'</b><p>'+esc(k)+'</p></div>').join("");
+    const c=d.counts||{}, logs=d.logs||[];
+    const stats=[
+      ["businesses","Businesses","API accounts"],
+      ["products","Products","In catalogue"],
+      ["chunks","Vector chunks","Indexed knowledge"],
+      ["logs","Total logs","Latest decisions"],
+      ["blocked","Blocked","Attacks stopped"],
+      ["allowed","Allowed","Safe requests"]
+    ];
+    $("adminCounts").innerHTML=stats.map(([k,label,sub])=>
+      '<div class="admin-stat stat-'+k+'"><span class="admin-stat-label">'+label+'</span>'+
+      '<b>'+esc(c[k]==null?0:c[k])+'</b><span class="admin-stat-sub">'+sub+'</span></div>').join("");
+    const blocked=Number(c.blocked)||0, allowed=Number(c.allowed)||0;
+    const other=Math.max(0,logs.length-blocked-allowed), total=Math.max(1,blocked+allowed+other);
+    const pct=n=>Math.round(n/total*100);
+    $("adminVerdict").innerHTML=
+      '<div class="verdict-bar" role="img" aria-label="'+allowed+' allowed, '+blocked+' blocked">'+
+      '<span class="verdict-seg seg-allow" style="width:'+pct(allowed)+'%"></span>'+
+      '<span class="verdict-seg seg-other" style="width:'+pct(other)+'%"></span>'+
+      '<span class="verdict-seg seg-block" style="width:'+pct(blocked)+'%"></span></div>'+
+      '<div class="verdict-legend">'+
+      '<span><i class="legend-dot dot-allow"></i>Allowed <b>'+allowed+'</b> ('+pct(allowed)+'%)</span>'+
+      '<span><i class="legend-dot dot-other"></i>Other <b>'+other+'</b> ('+pct(other)+'%)</span>'+
+      '<span><i class="legend-dot dot-block"></i>Blocked <b>'+blocked+'</b> ('+pct(blocked)+'%)</span></div>';
+    $("adminRecentLogs").innerHTML=adminLogRows(logs.slice(0,6));
     loadAdminProducts();
-    $("adminBusinesses").innerHTML='<table class="admin-table"><tr><th>Business</th><th>Email</th><th>Plan</th><th>Admin</th></tr>'+
-      (d.businesses||[]).map(b=>'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.email)+'</td><td>'+esc(b.plan)+'</td><td>'+(b.is_admin?"yes":"")+'</td></tr>').join("")+'</table>';
-    $("adminLogs").innerHTML='<table class="admin-table"><tr><th>Time</th><th>Business</th><th>Endpoint</th><th>Score</th><th>Action</th><th>Reason</th><th>Rules</th><th>ms</th></tr>'+
-      (d.logs||[]).map(l=>{
-        const cls=l.action==="block"?"log-block":(l.action==="allow"?"log-allow":"log-other");
-        const rules=Array.isArray(l.matched_rules)?l.matched_rules.join(", "):(l.matched_rules||"");
-        return '<tr><td>'+esc(l.created_at||"")+'</td><td>'+esc(l.business_id)+'</td><td>'+esc(l.endpoint)+'</td><td>'+(l.score==null?"":Number(l.score).toFixed(3))+'</td><td><span class="log-action '+cls+'">'+esc(l.action)+'</span></td><td>'+esc(l.reason)+'</td><td>'+esc(rules)+'</td><td>'+(l.latency_ms==null?"":Math.round(l.latency_ms))+'</td></tr>';
-      }).join("")+'</table>';
-    $("adminUsage").innerHTML='<table class="admin-table"><tr><th>Business</th><th>Endpoint</th><th>Calls</th></tr>'+
-      (d.usage||[]).map(u=>'<tr><td>'+esc(u.business_id)+'</td><td>'+esc(u.endpoint)+'</td><td>'+esc(u.calls)+'</td></tr>').join("")+'</table>';
+    const biz=d.businesses||[];
+    $("adminBusinesses").innerHTML=!biz.length?adminEmpty("No businesses yet."):
+      '<table class="admin-table"><thead><tr><th>Business</th><th>Email</th><th>Plan</th><th>Role</th></tr></thead><tbody>'+
+      biz.map(b=>{
+        const initials=String(b.name||"?").trim().split(/\s+/).slice(0,2).map(w=>w[0]).join("").toUpperCase();
+        return '<tr><td><div class="admin-product-cell"><span class="biz-avatar">'+esc(initials)+'</span><b>'+esc(b.name)+'</b></div></td>'+
+        '<td class="muted">'+esc(b.email)+'</td>'+
+        '<td><span class="plan-pill">'+esc(b.plan||"starter")+'</span></td>'+
+        '<td>'+(b.is_admin?'<span class="plan-pill plan-admin">Admin</span>':'<span class="muted">Business</span>')+'</td></tr>';
+      }).join("")+'</tbody></table>';
+    $("adminLogs").innerHTML=adminLogRows(logs);
+    const usage=d.usage||[], maxCalls=Math.max(1,...usage.map(u=>Number(u.calls)||0));
+    $("adminUsage").innerHTML=!usage.length?adminEmpty("No API usage recorded yet."):
+      '<table class="admin-table"><thead><tr><th>Business</th><th>Endpoint</th><th>Calls</th></tr></thead><tbody>'+
+      usage.map(u=>'<tr><td class="muted">'+esc(u.business_id)+'</td>'+
+        '<td><code class="endpoint-code">'+esc(u.endpoint)+'</code></td>'+
+        '<td><span class="usage-cell"><span class="usage-track"><span class="usage-fill" style="width:'+Math.round((Number(u.calls)||0)/maxCalls*100)+'%"></span></span><b>'+esc(u.calls)+'</b></span></td></tr>').join("")+
+      '</tbody></table>';
   }catch(e){if(!isAdmin())applyAdminMode(false);}
+  finally{if(btn){btn.disabled=false;btn.classList.remove("spinning");}}
 }
 const _origSetSession=setSession;
 setSession=function(data){_origSetSession(data);loadAdmin();};

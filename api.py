@@ -205,12 +205,14 @@ def chat(body: ChatRequest, business=Depends(require_business)):
     context_parts = [lookup.get("context", "")]
     if vector.get("context"):
         context_parts.append("Knowledge base (vector search):\n" + vector["context"])
-    verdict = get_pipeline(demo=body.demo_llm, model=body.model).chat(
+    use_demo = body.demo_llm or not os.environ.get("GROQ_API_KEY")
+    verdict = get_pipeline(demo=use_demo, model=body.model).chat(
         body.message, firewall_on=firewall_on,
         history=[m.model_dump() for m in body.history],
         document=document, filename=body.filename,
         context_text="\n".join(x for x in context_parts if x))
-    verdict["model"] = body.model or DEFAULT_MODEL
+    verdict["model"] = "demo-offline" if use_demo else (body.model or DEFAULT_MODEL)
+    verdict["groq_configured"] = bool(os.environ.get("GROQ_API_KEY"))
     verdict["business_id"] = business["business_id"]
     verdict["business_context"] = lookup
     verdict["vector_context"] = vector

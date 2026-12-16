@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShopBot — Prompt Injection Firewall</title>
-<link rel="stylesheet" href="/static/styles.css?v=19">
+<link rel="stylesheet" href="/static/styles.css?v=20">
 </head>
 <body id="top">
 
@@ -36,19 +36,95 @@
   </nav>
 </header>
 
-<section id="adminSection" class="section container hidden">
-  <div class="admin-head">
-    <div><h2>Admin Panel</h2>
-    <p class="muted">Manage products, prices, stock, businesses, usage and firewall logs.</p></div>
-    <button class="btn btn-black btn-pill" onclick="loadAdmin()">Refresh</button>
+<section id="adminSection" class="admin-section container hidden">
+  <div class="admin-topbar">
+    <div class="admin-title">
+      <p class="admin-eyebrow"><span class="admin-live-dot"></span>Prompt Injection Firewall</p>
+      <h2>Admin Panel</h2>
+      <p class="muted">Products, businesses, usage and firewall activity in one place.</p>
+    </div>
+    <button id="adminRefreshBtn" class="btn btn-black btn-pill admin-refresh" onclick="loadAdmin()">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      Refresh
+    </button>
   </div>
-  <div id="adminCounts" class="docs-grid admin-counts"></div>
-  <h3>Product management</h3>
-  <p class="muted small">Edit price / stock, then Save. Changes update the store database.</p>
-  <div id="adminProducts" class="table-wrap"></div>
-  <h3>Businesses</h3><div id="adminBusinesses" class="table-wrap"></div>
-  <h3>Firewall logs (latest 100)</h3><div id="adminLogs" class="table-wrap"></div>
-  <h3>Usage by endpoint</h3><div id="adminUsage" class="table-wrap"></div>
+
+  <div class="admin-shell">
+    <nav class="admin-nav" aria-label="Admin sections">
+      <button class="admin-tab active" data-admin-tab="overview" onclick="adminTab('overview',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
+        Overview</button>
+      <button class="admin-tab" data-admin-tab="products" onclick="adminTab('products',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8 12 3 3 8v8l9 5 9-5V8Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/></svg>
+        Products</button>
+      <button class="admin-tab" data-admin-tab="businesses" onclick="adminTab('businesses',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h3a1 1 0 0 1 1 1v11"/><path d="M2 21h20"/><path d="M8 7h2m-2 4h2m-2 4h2m4-8h0m0 4h0m0 4h0"/></svg>
+        Businesses</button>
+      <button class="admin-tab" data-admin-tab="logs" onclick="adminTab('logs',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 5.8v5.4c0 4.6 3 7.7 7 9.3 4-1.6 7-4.7 7-9.3V5.8L12 3Z"/><path d="m9 11.5 2 2 4-4"/></svg>
+        Firewall logs</button>
+      <button class="admin-tab" data-admin-tab="usage" onclick="adminTab('usage',this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10m6 10V4m6 16v-7m4 7H2"/></svg>
+        Usage</button>
+      <p class="admin-nav-note">Only admins can open this panel. Price and stock changes save straight to the store database.</p>
+    </nav>
+
+    <div class="admin-main">
+      <div class="admin-panel active" data-admin-panel="overview">
+        <div id="adminCounts" class="admin-stats"></div>
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div><h3>Firewall verdicts</h3><p class="muted small">Allowed vs blocked across the latest logs.</p></div>
+            <button class="link-btn" onclick="adminTab('logs')">View all logs</button>
+          </div>
+          <div id="adminVerdict"></div>
+        </div>
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div><h3>Recent activity</h3><p class="muted small">Latest firewall decisions.</p></div>
+            <button class="link-btn" onclick="adminTab('logs')">Open logs</button>
+          </div>
+          <div id="adminRecentLogs" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <div class="admin-panel" data-admin-panel="products">
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div><h3>Product management</h3><p class="muted small">Edit price or stock, then Save. The store updates immediately.</p></div>
+          </div>
+          <div id="adminProducts" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <div class="admin-panel" data-admin-panel="businesses">
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div><h3>Businesses</h3><p class="muted small">Accounts using the firewall API.</p></div>
+          </div>
+          <div id="adminBusinesses" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <div class="admin-panel" data-admin-panel="logs">
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div><h3>Firewall logs</h3><p class="muted small">Latest 100 decisions, newest first.</p></div>
+          </div>
+          <div id="adminLogs" class="table-wrap"></div>
+        </div>
+      </div>
+
+      <div class="admin-panel" data-admin-panel="usage">
+        <div class="admin-card">
+          <div class="admin-card-head">
+            <div><h3>Usage by endpoint</h3><p class="muted small">API calls grouped by business and endpoint.</p></div>
+          </div>
+          <div id="adminUsage" class="table-wrap"></div>
+        </div>
+      </div>
+    </div>
+  </div>
 </section>
 
 
@@ -249,7 +325,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/static/images.js?v=19"></script>
-<script src="/static/app.js?v=19"></script>
+<script src="/static/images.js?v=20"></script>
+<script src="/static/app.js?v=20"></script>
 </body>
 </html>
