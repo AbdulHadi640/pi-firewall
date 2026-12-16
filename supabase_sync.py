@@ -53,3 +53,15 @@ def search_chunks(business_id: str, query_embedding_128: list, top_k: int = 3):
     except Exception:
         pass
     return None
+
+def get_products(business_id: str):
+    if not connected(): return None
+    try:
+        r = requests.get(f"{URL}/rest/v1/products", timeout=10, headers=_headers(),
+                         params={"business_id": f"eq.{business_id}",
+                                 "select": "product_id,name,price_pkr,stock", "order": "product_id"})
+        if r.status_code == 200 and r.json():
+            return r.json()
+    except Exception:
+        pass
+    return None

@@ -1,6 +1,15 @@
 const $=id=>document.getElementById(id);
 const key=()=>localStorage.getItem("pf_api_key")||"";
-function setSession(data){localStorage.setItem("pf_api_key",data.api_key);localStorage.setItem("pf_name",data.name||data.business_id);renderUser();}
+function setSession(data){localStorage.setItem("pf_api_key",data.api_key);localStorage.setItem("pf_name",data.name||data.business_id);renderUser();
+function openRegister(){$("registerModal").classList.remove("hidden");}
+function closeRegister(){$("registerModal").classList.add("hidden");}
+async function doRegister(){
+ const r=await fetch("/v1/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({business_name:$("regName").value,email:$("regEmail").value,password:$("regPass").value})});
+ const data=await r.json().catch(()=>({}));
+ if(r.status!==200){$("regError").textContent=data.detail||"Registration failed";return;}
+ $("regError").textContent="";setSession(data);closeRegister();toast("Account created. Welcome, "+data.name);
+ openChat();bubble("Welcome, "+data.name+". Your store account is registered in the database.","sys");}}
 function renderUser(){const n=localStorage.getItem("pf_name");$("userBox").textContent=n?("Hi, "+n):"";
  $("loginBtn").textContent=n?"Logout":"Login";}
 function openLogin(){if(localStorage.getItem("pf_api_key")){localStorage.removeItem("pf_api_key");localStorage.removeItem("pf_name");renderUser();toast("Logged out.");return;}
@@ -170,3 +179,25 @@ function cartCheckout(){
  renderCart();toast("Demo order "+orderId+" confirmed.");
 }
 renderCart();
+
+/* ---- Products loaded from database (/v1/products) ---- */
+const CATMAP={P001:"mouse",P002:"keyboard",P003:"accessories"};
+const KEYMAP={P001:"mouse",P002:"keyboard",P003:"hub"};
+async function loadProducts(){
+ try{
+  const r=await fetch("/v1/products");const d=await r.json();
+  if(!d.products||!d.products.length)return;
+  $("productSource").textContent="Products loaded from "+(d.source==="supabase"?"Supabase database ✓":"database")+" · "+d.products.length+" items";
+  d.products.forEach(p=>{
+   const k=KEYMAP[p.product_id];if(k&&PRODUCTS[k]){PRODUCTS[k].price=p.price_pkr;PRODUCTS[k].stock=p.stock;PRODUCTS[k].name=p.name;}
+  });
+  document.querySelectorAll(".product-card").forEach(card=>{
+   const name=card.dataset.name;
+   const p=d.products.find(x=>x.name.toLowerCase()===name);
+   if(!p)return;
+   const priceEl=card.querySelector(".price");if(priceEl)priceEl.textContent="Rs "+p.price_pkr.toLocaleString("en-PK");
+   const stockEl=card.querySelector(".stock");if(stockEl)stockEl.textContent=p.stock>0?("In stock: "+p.stock):"Out of stock";
+  });
+ }catch(e){$("productSource").textContent="Products: database unreachable, showing catalogue.";}
+}
+loadProducts();

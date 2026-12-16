@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShopBot Store — Prompt Injection Firewall</title>
-<link rel="stylesheet" href="/static/styles.css?v=6">
+<link rel="stylesheet" href="/static/styles.css?v=7">
 </head>
 <body id="top">
 
@@ -27,7 +27,8 @@
     <span class="cart-badge" id="cartCount">0</span>
   </button>
   <span id="userBox" class="user-box"></span>
-  <button id="loginBtn" class="btn btn-outline" onclick="openLogin()">Login</button>
+  <button id="registerBtn" class="btn btn-outline" onclick="openRegister()">Register</button>
+  <button id="loginBtn" class="btn btn-primary" onclick="openLogin()">Login</button>
 </header>
 
 <div class="category-strip">
@@ -78,6 +79,7 @@
         <h2>Products</h2>
         <span class="muted" id="productCount">3 products</span>
       </div>
+      <p id="productSource" class="muted">Loading products from database…</p>
       <div class="product-grid" id="productGrid">
 
         <article class="product-card" data-category="mouse" data-name="wireless mouse">
@@ -303,6 +305,16 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/static/app.js?v=6"></script>
+<script src="/static/app.js?v=7"></script>
+<div id="registerModal" class="modal hidden"><div class="modalcard">
+<h2>Create your account</h2><p class="muted">Register your store. Your account is stored in the database with a hashed password.</p>
+<label>Store / Business name <input id="regName" placeholder="My Store"></label>
+<label>Email <input id="regEmail" placeholder="you@example.com"></label>
+<label>Password <input id="regPass" type="password" placeholder="At least 6 characters"></label>
+<p id="regError" class="warn"></p>
+<div class="row"><button class="btn btn-primary" onclick="doRegister()">Register</button>
+<button class="btn btn-outline" onclick="closeRegister()">Cancel</button></div>
+<p class="muted">Already registered? <a href="#" onclick="closeRegister();openLogin();return false;">Login</a></p>
+</div></div>
 </body>
 </html>

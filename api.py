@@ -276,6 +276,23 @@ def search_documents(body: SearchRequest, business=Depends(require_business)):
     return result
 
 
+@app.get("/v1/products")
+def products():
+    """Public shop catalogue, read from Supabase DB when connected."""
+    return product.list_products()
+
+class RegisterRequest(BaseModel):
+    business_name: str = "My Store"
+    email: str
+    password: str
+
+@app.post("/v1/auth/register")
+def auth_register(body: RegisterRequest):
+    try:
+        return product.register(body.business_name, body.email, body.password)
+    except ValueError as error:
+        raise HTTPException(422, str(error))
+
 @app.post("/v1/auth/login")
 def auth_login(body: LoginRequest):
     result = product.login(body.email, body.password)

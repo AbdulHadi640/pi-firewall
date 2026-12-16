@@ -301,6 +301,47 @@ def search_chunks(business_id: str, query: str, scan_fn, top_k: int = 3) -> dict
     return {"business_id": business_id, "query": query, "results": results,
             "context": "\n".join(r["chunk_text"] for r in results)}
 
+def list_products(business_id: str = DEMO_BUSINESS_ID) -> dict:
+    """Products from Supabase DB when connected, else SQLite. Source is reported."""
+    rows = supabase_sync.get_products(business_id)
+    if rows:
+        return {"business_id": business_id, "source": "supabase", "products": rows}
+    init_db()
+    with _conn() as c:
+        rows = [dict(r) for r in c.execute(
+            "SELECT product_id,name,price_pkr,stock FROM products WHERE business_id=? ORDER BY product_id",
+            (business_id,))]
+    return {"business_id": business_id, "source": "sqlite", "products": rows}
+
+def register(business_name: str, email: str, password: str) -> dict:
+    """User registration: business account with email + password hash.
+    Stored in SQLite and synced to Supabase businesses table."""
+    init_db()
+    email = (email or "").strip().lower()
+    if "@" not in email or len(password or "") < 6:
+        raise ValueError("Valid email and password of at least 6 characters required")
+    with _lock, _conn() as c:
+        if c.execute("SELECT 1 FROM businesses WHERE lower(email)=?", (email,)).fetchone():
+            raise ValueError("Email already registered. Please login.")
+        business_id = "biz_" + uuid.uuid4().hex[:12]
+        api_key = "pf_live_" + secrets.token_urlsafe(24)
+        pw_hash = _hash_password(password)
+        c.execute("INSERT INTO businesses(business_id,name,email,plan,plan_status,rate_limit_per_min,password_hash)"
+                  " VALUES(?,?,?,?,?,?,?)",
+                  (business_id, business_name or "My Store", email, "starter", "active", 60, pw_hash))
+        c.execute("INSERT INTO api_keys(business_id,key_hash,label) VALUES(?,?,?)",
+                  (business_id, hash_key(api_key), "registration key"))
+        c.executemany("INSERT OR IGNORE INTO products VALUES(?,?,?,?,?)", [
+            (f"{business_id}_P001", business_id, "Wireless Mouse", 2499, 34),
+            (f"{business_id}_P002", business_id, "Mechanical Keyboard", 7499, 12),
+            (f"{business_id}_P003", business_id, "USB-C Hub", 3999, 21)])
+    supabase_sync.upsert_business({"business_id": business_id, "name": business_name or "My Store",
+        "email": email, "plan": "starter", "password_hash": pw_hash})
+    supabase_sync.insert("api_keys", {"business_id": business_id,
+        "key_hash": hash_key(api_key), "label": "registration key"})
+    return {"business_id": business_id, "name": business_name or "My Store",
+            "email": email, "plan": "starter", "api_key": api_key}
+
 # --------------------------------------------------------------- demo checkout
 def demo_checkout(business_name: str, email: str, plan: str, card_number: str, password: str = "demo1234") -> dict:
     """Mock payment only. No real charge, no card stored."""
