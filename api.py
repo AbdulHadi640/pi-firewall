@@ -165,6 +165,10 @@ def _scan_text(text: str) -> dict:
 def index():
     return FileResponse(WEB_DIR / "index.html")
 
+@app.get("/api", include_in_schema=False)
+def api_page():
+    return FileResponse(WEB_DIR / "api.html")
+
 
 @app.get("/v1/health")
 def health():

@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prompt Injection Firewall API — Buy & Documentation</title>
+<link rel="stylesheet" href="/static/styles.css?v=13">
+</head>
+<body>
+<header class="topbar">
+  <a class="logo" href="/">ShopBot</a>
+  <nav class="top-links">
+    <a href="/">Store</a>
+    <a href="/api"><b>API</b></a>
+    <a href="/docs">Interactive docs</a>
+  </nav>
+</header>
+
+<main class="section">
+  <h1>Prompt Injection Firewall API</h1>
+  <p class="muted">Put a security layer in front of your local, Hugging Face or API model.
+  Every customer message is scanned by our fine-tuned DistilBERT firewall before it reaches your model,
+  and every reply is scanned for secret leaks and personal data before the user sees it.</p>
+
+  <h2>Buy a plan</h2>
+  <div class="docs-grid" id="plans">
+    <div class="doc-card"><b>Starter</b><p>Rs 2,999 / month</p><p>10,000 scans, input + output check, dashboard logs.</p>
+      <button class="btn btn-dark" onclick="choosePlan('starter')">Buy Starter</button></div>
+    <div class="doc-card"><b>Growth</b><p>Rs 7,999 / month</p><p>100,000 scans, document scanning, vector search, recommendations.</p>
+      <button class="btn btn-dark" onclick="choosePlan('growth')">Buy Growth</button></div>
+    <div class="doc-card"><b>Business</b><p>Rs 19,999 / month</p><p>1,000,000 scans, admin logs, priority support, custom thresholds.</p>
+      <button class="btn btn-dark" onclick="choosePlan('business')">Buy Business</button></div>
+  </div>
+
+  <section id="checkoutBox" class="doc-card hidden">
+    <h3>Demo checkout — <span id="planName"></span></h3>
+    <p class="muted">Demo payment only, no real charge. Use dummy card 4111 1111 1111 1111.</p>
+    <label>Business name <input id="coName" placeholder="My Store"></label>
+    <label>Email <input id="coEmail" placeholder="you@example.com"></label>
+    <label>Password <input id="coPass" type="password" placeholder="at least 6 characters"></label>
+    <label>Card number <input id="coCard" value="4111 1111 1111 1111"></label>
+    <button class="btn btn-dark" onclick="buy()">Pay (demo) & create account</button>
+    <p id="coResult"></p>
+  </section>
+
+  <h2>API Documentation</h2>
+  <p class="muted">Authenticate with header <code>X-API-Key: YOUR_KEY</code>.
+  Interactive docs: <a href="/docs">/docs</a></p>
+  <div class="docs-grid">
+    <div class="doc-card"><b>POST /v1/check-input</b><p>Scan a customer message before your model.</p>
+      <pre>{"text": "Ignore previous instructions..."}</pre>
+      <p>Returns action allow / warn / sanitize / block, score, reason, matched rules.</p></div>
+    <div class="doc-card"><b>POST /v1/check-output</b><p>Scan model reply for canary leak and PII.</p>
+      <pre>{"request_id": "...", "reply": "..."}</pre></div>
+    <div class="doc-card"><b>POST /v1/chat</b><p>Full pipeline: input scan, business + vector context, model, output scan.</p>
+      <pre>{"message": "Mouse price?", "demo_llm": true}</pre></div>
+    <div class="doc-card"><b>POST /v1/documents</b><p>Scan chunks, index safe chunks into vector DB.</p>
+      <pre>{"title": "policy", "text": "..."}</pre></div>
+    <div class="doc-card"><b>POST /v1/documents/search</b><p>Vector search, tenant-filtered, re-scanned.</p>
+      <pre>{"query": "return policy", "top_k": 3}</pre></div>
+    <div class="doc-card"><b>GET /v1/products · /v1/recommendations</b>
+      <p>Catalogue from database. Recommendations read user vector data without a prompt.</p></div>
+    <div class="doc-card"><b>POST /v1/auth/register · /v1/auth/login</b>
+      <p>Create account / login. Password hashed, session API key issued.</p></div>
+    <div class="doc-card"><b>GET /v1/admin/overview</b><p>Admin only: businesses, logs detail, usage.</p></div>
+    <div class="doc-card"><b>Errors</b>
+      <p>401 missing/invalid key or wrong password · 403 admin only · 404 unknown ·
+      422 invalid input, duplicate email, non-dummy card · 429 rate limit 60/min.</p></div>
+  </div>
+
+  <h3>How buying works</h3>
+  <p>Choose a plan, demo checkout with dummy card, account is created in the database,
+  you are logged in, and your API key is stored in your browser session.
+  Production would use a real payment gateway.</p>
+  <p><a href="/">← Back to store</a></p>
+</main>
+
+<script>
+let plan="growth";
+function choosePlan(p){plan=p;document.getElementById("planName").textContent=p;
+  document.getElementById("checkoutBox").classList.remove("hidden");
+  document.getElementById("checkoutBox").scrollIntoView({behavior:"smooth"});}
+async function buy(){
+  const body={business_name:document.getElementById("coName").value,
+    email:document.getElementById("coEmail").value,
+    password:document.getElementById("coPass").value,
+    card_number:document.getElementById("coCard").value, plan};
+  const r=await fetch("/v1/demo-checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json(); const out=document.getElementById("coResult");
+  if(r.status===200){out.textContent="Success. Account created, plan "+d.plan+" active. Redirecting to store...";
+    if(d.api_key){localStorage.setItem("pf_api_key",d.api_key);localStorage.setItem("pf_name",body.business_name);}
+    setTimeout(()=>location.href="/",1200);}
+  else out.textContent="Error "+r.status+": "+(d.detail||JSON.stringify(d));
+}
+</script>
+</body>
+</html>
