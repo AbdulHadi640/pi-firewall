@@ -178,14 +178,23 @@ def chat(body: ChatRequest, business=Depends(require_business)):
     demo_mode = os.environ.get("DEMO_MODE") == "1"
     firewall_on = body.firewall_on if demo_mode else True
     lookup = product.business_lookup(business["business_id"], body.message)
+    # Vector/RAG context: tenant-filtered chunks, re-scanned before use.
+    # Only catalogue/policy text is indexed; personal data never goes here.
+    vector = product.search_chunks(
+        business["business_id"], body.message,
+        lambda t: get_pipeline().check_input(t, "document"), top_k=2)
+    context_parts = [lookup.get("context", "")]
+    if vector.get("context"):
+        context_parts.append("Knowledge base (vector search):\n" + vector["context"])
     verdict = get_pipeline(demo=body.demo_llm, model=body.model).chat(
         body.message, firewall_on=firewall_on,
         history=[m.model_dump() for m in body.history],
         document=document, filename=body.filename,
-        context_text=lookup.get("context", ""))
+        context_text="\n".join(x for x in context_parts if x))
     verdict["model"] = body.model or DEFAULT_MODEL
     verdict["business_id"] = business["business_id"]
     verdict["business_context"] = lookup
+    verdict["vector_context"] = vector
     product.record_usage(business["business_id"], "/v1/chat")
     product.log_firewall(business["business_id"], "/v1/chat", "user",
                          verdict.get("input", {}).get("score"),

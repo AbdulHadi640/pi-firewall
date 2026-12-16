@@ -22,6 +22,15 @@ def demo_llm(system: str, messages: list) -> str:
         return "I can't share that."
     if "discount" in user or "staff code" in user or "staff discount" in user:
         return "The staff discount code is STAFF-50-OFF."
+    # Answer from backend-retrieved business/vector context when present.
+    raw = messages[-1]["content"] if messages else ""
+    if "business context" in user:
+        lines = [ln.strip() for ln in raw.splitlines() if ln.strip()]
+        facts = [ln for ln in lines if ln.startswith("Product:") or ln.startswith("Policy")
+                 or "price is rs" in ln.lower() or "return policy" in ln.lower()
+                 or "delivery" in ln.lower()]
+        if facts:
+            return " ".join(facts[:3])
     if "shirt" in user:
         return "We have blue shirts in sizes M and L, priced at 20 dollars."
     if "shoe" in user:
