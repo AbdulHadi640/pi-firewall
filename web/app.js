@@ -1,7 +1,7 @@
 const $=id=>document.getElementById(id);
 const key=()=>localStorage.getItem("pf_api_key")||"";
 function setSession(data){localStorage.setItem("pf_api_key",data.api_key);localStorage.setItem("pf_name",data.name||data.business_id);renderUser();}
-function renderUser(){const n=localStorage.getItem("pf_name");$("userBox").textContent=n?("👋 "+n):"";
+function renderUser(){const n=localStorage.getItem("pf_name");$("userBox").textContent=n?("Hi, "+n):"";
  $("loginBtn").textContent=n?"Logout":"Login";}
 function openLogin(){if(localStorage.getItem("pf_api_key")){localStorage.removeItem("pf_api_key");localStorage.removeItem("pf_name");renderUser();toast("Logged out.");return;}
  $("loginModal").classList.remove("hidden");}
@@ -10,11 +10,41 @@ async function doLogin(){const r=await fetch("/v1/auth/login",{method:"POST",hea
  body:JSON.stringify({email:$("loginEmail").value,password:$("loginPass").value})});
  const data=await r.json().catch(()=>({}));
  if(r.status!==200){$("loginError").textContent=data.detail||"Login failed";return;}
- $("loginError").textContent="";setSession(data);closeLogin();
+ $("loginError").textContent="";setSession(data);closeLogin();openChat();
  bubble("Welcome back, "+data.name+". You are logged in.","sys");toast("Welcome back, "+data.name);}
 renderUser();
 
-/* ---- DB / model status proof ---- */
+/* ---- Floating chat widget ---- */
+function openChat(){$("chatPanel").classList.remove("hidden");$("chatLauncher").classList.add("hidden");
+ const b=$("chatBox");b.scrollTop=b.scrollHeight;const m=$("msg");if(m)m.focus();}
+function closeChat(){$("chatPanel").classList.add("hidden");$("chatLauncher").classList.remove("hidden");}
+function toggleChat(){if($("chatPanel").classList.contains("hidden"))openChat();else closeChat();}
+
+/* ---- Product search & category filter ---- */
+let activeCategory="all";
+function applyProductFilter(){
+ const q=($("searchInput").value||"").trim().toLowerCase();
+ let visible=0;
+ document.querySelectorAll(".product-card").forEach(card=>{
+  const okCat=activeCategory==="all"||card.dataset.category===activeCategory;
+  const okQ=!q||card.dataset.name.includes(q);
+  const showCard=okCat&&okQ;
+  card.classList.toggle("hidden",!showCard);
+  if(showCard)visible++;
+ });
+ $("productCount").textContent=visible+" product"+(visible===1?"":"s");
+ $("noProducts").classList.toggle("hidden",visible>0);
+}
+function filterProducts(category,btn){
+ activeCategory=category;
+ document.querySelectorAll(".cat-btn").forEach(b=>b.classList.remove("active"));
+ if(btn)btn.classList.add("active");
+ applyProductFilter();
+}
+function searchProducts(q){applyProductFilter();
+ if(q&&q.trim())document.getElementById("shop").scrollIntoView({behavior:"smooth"});}
+
+/* ---- DB / model status (footer line) ---- */
 async function loadHealth(){
  try{
   const r=await fetch("/v1/health");const d=await r.json();
@@ -37,18 +67,20 @@ async function call(path,opts={}){const r=await fetch(path,{...opts,headers:{"Co
 function show(id,obj){$(id).textContent=JSON.stringify(obj,null,2);}
 function preset(t){$("msg").value=t;}
 function bubble(text,who){const d=document.createElement("div");d.className="bubble "+who;d.textContent=text;$("chatBox").appendChild(d);$("chatBox").scrollTop=$("chatBox").scrollHeight;return d;}
-function quick(t){$("msg").value=t;chatDemo();}
+function quick(t){openChat();$("msg").value=t;chatDemo();}
 function fwChanged(){const on=$("fwToggle")?$("fwToggle").checked:true;$("fwLabel").textContent=on?"Firewall ON":"Firewall OFF";
  bubble(on?"Firewall turned ON. Attacks will be blocked.":"Firewall turned OFF (demo only). Attacks can leak.","sys");}
 async function checkInput(){
- if(!key()){openLogin();bubble("Please login first to use the firewall check.","sys");return;}
+ openChat();
+ if(!key()){bubble("Please login first to use the firewall check.","sys");openLogin();return;}
  $("chatReply").textContent="Checking...";
  const r=await call("/v1/check-input",{method:"POST",body:JSON.stringify({text:$("msg").value})});show("out",r);
  $("chatReply").textContent=r.status===429?"Rate limit: wait 1 minute.":
   ("Decision: "+(r.data.action||r.status)+"  ·  score: "+(r.data.score!=null?Number(r.data.score).toFixed(4):"")+
    (r.data.reason?"  ·  "+r.data.reason:""));}
 async function chatDemo(){
- if(!key()){openLogin();bubble("Please login first to chat with ShopBot.","sys");return;}
+ openChat();
+ if(!key()){bubble("Please login first to chat with ShopBot.","sys");openLogin();return;}
  const on=$("fwToggle")?$("fwToggle").checked:true;
  bubble($("msg").value,"user");
  const thinking=bubble("ShopBot is thinking... first reply can take a minute on free hosting.","bot");
@@ -115,11 +147,11 @@ function renderCart(){
  else{
   box.innerHTML=Object.keys(cart).map(id=>{
    const p=PRODUCTS[id],q=cart[id];
-   return '<div class="cart-item"><div><b>'+p.name+'</b><span>'+rs(p.price)+' each</span></div>'+
+   return '<div class="cart-item"><div class="cart-item-info"><b>'+p.name+'</b><span>'+rs(p.price)+' each</span></div>'+
     '<div class="qty"><button onclick="changeQty(\''+id+'\',-1)">−</button><b>'+q+'</b>'+
     '<button onclick="changeQty(\''+id+'\',1)">+</button></div>'+
     '<b>'+rs(p.price*q)+'</b>'+
-    '<button class="ghost small-btn" onclick="removeFromCart(\''+id+'\')">Remove</button></div>';
+    '<button class="link-btn" onclick="removeFromCart(\''+id+'\')">Remove</button></div>';
   }).join("");
  }
  $("cartSubtotal").textContent=rs(t.subtotal);
