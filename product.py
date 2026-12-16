@@ -472,6 +472,27 @@ def admin_overview() -> dict:
                  for k, v in sorted(agg.items(), key=lambda x: -x[1])]
     return {"counts": counts, "businesses": businesses, "logs": logs, "usage": usage}
 
+def admin_update_product(product_id: str, price_pkr=None, stock=None) -> dict:
+    init_db()
+    fields, values = [], []
+    if price_pkr is not None:
+        fields.append("price_pkr=?"); values.append(int(price_pkr))
+    if stock is not None:
+        fields.append("stock=?"); values.append(int(stock))
+    if not fields:
+        raise ValueError("nothing to update")
+    with _lock, _conn() as c:
+        cur = c.execute(f"UPDATE products SET {','.join(fields)} WHERE product_id=? AND business_id=?",
+                        (*values, product_id, DEMO_BUSINESS_ID))
+        if cur.rowcount == 0:
+            raise ValueError("product not found")
+        row = dict(c.execute("SELECT product_id,name,price_pkr,stock FROM products WHERE product_id=?",
+                             (product_id,)).fetchone())
+    supabase_sync.update_row("products",
+        {"product_id": product_id, "business_id": DEMO_BUSINESS_ID},
+        {"price_pkr": row["price_pkr"], "stock": row["stock"]})
+    return row
+
 # --------------------------------------------------------------- demo checkout
 def demo_checkout(business_name: str, email: str, plan: str, card_number: str, password: str = "demo1234") -> dict:
     """Mock payment only. No real charge, no card stored."""

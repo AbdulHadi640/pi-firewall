@@ -2,10 +2,21 @@ const $=id=>document.getElementById(id);
 const key=()=>localStorage.getItem("pf_api_key")||"";
 const rs=n=>"Rs "+Number(n).toLocaleString("en-PK");
 function setSession(data){localStorage.setItem("pf_api_key",data.api_key);localStorage.setItem("pf_admin",data.is_admin?"1":"");localStorage.setItem("pf_name",data.name||data.business_id);renderUser();}
+function isAdmin(){return localStorage.getItem("pf_admin")==="1"&&!!key();}
 function renderUser(){const n=localStorage.getItem("pf_name");$("userBox").textContent=n?("Hi, "+n):"";
  $("loginBtn").textContent=n?"Logout":"Login";
- const rb=$("registerBtn");if(rb)rb.classList.toggle("hidden",!!n);}
-function openLogin(){if(localStorage.getItem("pf_api_key")){localStorage.removeItem("pf_api_key");localStorage.removeItem("pf_name");renderUser();toast("Logged out.");const rs2=$("recommendedSection");if(rs2)rs2.classList.add("hidden");recoData=null;recoGreeted=false;return;}
+ const rb=$("registerBtn");if(rb)rb.classList.toggle("hidden",!!n||isAdmin());
+ const cb=$("cartBtn");if(cb)cb.classList.toggle("hidden",isAdmin());
+ const al=$("adminNavLink");if(al)al.classList.toggle("hidden",!isAdmin());}
+function applyAdminMode(on){
+ document.body.classList.toggle("admin-mode",!!on);
+ const store=$("storeMain");if(store)store.classList.toggle("hidden",!!on);
+ const nav=$("mainNav");if(nav)nav.classList.toggle("hidden",!!on);
+ const sb=$("searchbar");if(sb)sb.classList.toggle("hidden",!!on);
+ const sec=$("adminSection");if(sec)sec.classList.toggle("hidden",!on);
+ renderUser();
+}
+function openLogin(){if(localStorage.getItem("pf_api_key")){localStorage.removeItem("pf_api_key");localStorage.removeItem("pf_name");localStorage.removeItem("pf_admin");applyAdminMode(false);toast("Logged out.");const rs2=$("recommendedSection");if(rs2)rs2.classList.add("hidden");recoData=null;recoGreeted=false;window.scrollTo({top:0});return;}
  $("loginModal").classList.remove("hidden");}
 function closeLogin(){$("loginModal").classList.add("hidden");}
 function openRegister(){$("registerModal").classList.remove("hidden");}
@@ -14,7 +25,9 @@ async function doLogin(){const r=await fetch("/v1/auth/login",{method:"POST",hea
  body:JSON.stringify({email:$("loginEmail").value,password:$("loginPass").value})});
  const data=await r.json().catch(()=>({}));
  if(r.status!==200){$("loginError").textContent=data.detail||"Login failed";return;}
- $("loginError").textContent="";setSession(data);closeLogin();openChat();
+ $("loginError").textContent="";setSession(data);closeLogin();
+ if(data.is_admin){applyAdminMode(true);toast("Welcome, Admin");window.scrollTo({top:0});return;}
+ openChat();
  bubble("Welcome back, "+data.name+". You are logged in.","sys");toast("Welcome back, "+data.name);recoGreeted=false;loadRecommendations().then(()=>greetWithRecommendation());}
 async function doRegister(){
  const r=await fetch("/v1/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},
@@ -27,7 +40,7 @@ renderUser();
 
 /* ---- Session expiry (stale key after redeploy/DB reset) ---- */
 function sessionExpired(){
- localStorage.removeItem("pf_api_key");localStorage.removeItem("pf_name");renderUser();
+ localStorage.removeItem("pf_api_key");localStorage.removeItem("pf_name");localStorage.removeItem("pf_admin");applyAdminMode(false);
  toast("Session expired, please login again");
  openLogin();
 }
@@ -404,22 +417,54 @@ loadHealth();
 loadProducts();
 if(key())loadRecommendations();
 
+function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function loadAdminProducts(){
+  const box=$("adminProducts");if(!box)return;
+  try{
+    const r=await fetch("/v1/products");const d=await r.json();
+    const list=d.products||[];
+    box.innerHTML='<table class="admin-table"><tr><th></th><th>Product</th><th>Price (Rs)</th><th>Stock</th><th></th></tr>'+
+      list.map(pr=>{
+        const img=(window.PRODUCT_IMAGES||{})[pr.product_id]||("/static/images/"+pr.product_id+".jpg");
+        return '<tr><td><img class="admin-thumb" src="'+img+'" alt=""></td>'+
+        '<td><b>'+esc(pr.name)+'</b><br><span class="muted small">'+esc(pr.product_id)+'</span></td>'+
+        '<td><input class="admin-input" type="number" min="0" id="price-'+pr.product_id+'" value="'+pr.price_pkr+'"></td>'+
+        '<td><input class="admin-input admin-input-sm" type="number" min="0" id="stock-'+pr.product_id+'" value="'+pr.stock+'"></td>'+
+        '<td><button class="btn btn-black btn-sm btn-pill" onclick="saveAdminProduct(\''+pr.product_id+'\')">Save</button></td></tr>';
+      }).join("")+'</table>';
+  }catch(e){box.innerHTML='<p class="muted">Products could not be loaded.</p>';}
+}
+async function saveAdminProduct(id){
+  const price=Number($("price-"+id).value), stock=Number($("stock-"+id).value);
+  if(!(price>=0)||!(stock>=0)){toast("Price and stock must be 0 or more");return;}
+  const r=await call("/v1/admin/products/"+encodeURIComponent(id),
+    {method:"PATCH",body:JSON.stringify({price_pkr:price,stock:stock})});
+  if(r.status===200){toast("Saved: "+id+" — "+rs(price)+", stock "+stock);loadAdminProducts();loadProducts();}
+  else toast("Save failed ("+r.status+"): "+((r.data&&r.data.detail)||"error"));
+}
 async function loadAdmin(){
   const sec=$("adminSection"); if(!sec) return;
-  if(!localStorage.getItem("pf_api_key")){sec.classList.add("hidden");return;}
+  if(!key()){applyAdminMode(false);return;}
+  if(isAdmin())applyAdminMode(true);
   try{
-    const r=await call("GET","/v1/admin/overview");
-    if(r.status!==200){sec.classList.add("hidden");return;}
-    const d=r.data; localStorage.setItem("pf_admin","1"); sec.classList.remove("hidden");
-    $("adminCounts").innerHTML=Object.entries(d.counts).map(([k,v])=>'<div class="doc-card"><b>'+v+'</b><p>'+k+'</p></div>').join("");
+    const r=await call("/v1/admin/overview");
+    if(r.status!==200){localStorage.removeItem("pf_admin");applyAdminMode(false);return;}
+    const d=r.data; localStorage.setItem("pf_admin","1"); applyAdminMode(true);
+    $("adminCounts").innerHTML=Object.entries(d.counts||{}).map(([k,v])=>'<div class="doc-card admin-count"><b>'+esc(v)+'</b><p>'+esc(k)+'</p></div>').join("");
+    loadAdminProducts();
     $("adminBusinesses").innerHTML='<table class="admin-table"><tr><th>Business</th><th>Email</th><th>Plan</th><th>Admin</th></tr>'+
-      d.businesses.map(b=>'<tr><td>'+b.name+'</td><td>'+b.email+'</td><td>'+b.plan+'</td><td>'+(b.is_admin?"yes":"")+'</td></tr>').join("")+'</table>';
+      (d.businesses||[]).map(b=>'<tr><td>'+esc(b.name)+'</td><td>'+esc(b.email)+'</td><td>'+esc(b.plan)+'</td><td>'+(b.is_admin?"yes":"")+'</td></tr>').join("")+'</table>';
     $("adminLogs").innerHTML='<table class="admin-table"><tr><th>Time</th><th>Business</th><th>Endpoint</th><th>Score</th><th>Action</th><th>Reason</th><th>Rules</th><th>ms</th></tr>'+
-      d.logs.map(l=>'<tr><td>'+(l.created_at||"")+'</td><td>'+l.business_id+'</td><td>'+l.endpoint+'</td><td>'+(l.score==null?"":Number(l.score).toFixed(3))+'</td><td>'+l.action+'</td><td>'+l.reason+'</td><td>'+(l.matched_rules||"")+'</td><td>'+(l.latency_ms==null?"":Math.round(l.latency_ms))+'</td></tr>').join("")+'</table>';
+      (d.logs||[]).map(l=>{
+        const cls=l.action==="block"?"log-block":(l.action==="allow"?"log-allow":"log-other");
+        const rules=Array.isArray(l.matched_rules)?l.matched_rules.join(", "):(l.matched_rules||"");
+        return '<tr><td>'+esc(l.created_at||"")+'</td><td>'+esc(l.business_id)+'</td><td>'+esc(l.endpoint)+'</td><td>'+(l.score==null?"":Number(l.score).toFixed(3))+'</td><td><span class="log-action '+cls+'">'+esc(l.action)+'</span></td><td>'+esc(l.reason)+'</td><td>'+esc(rules)+'</td><td>'+(l.latency_ms==null?"":Math.round(l.latency_ms))+'</td></tr>';
+      }).join("")+'</table>';
     $("adminUsage").innerHTML='<table class="admin-table"><tr><th>Business</th><th>Endpoint</th><th>Calls</th></tr>'+
-      d.usage.map(u=>'<tr><td>'+u.business_id+'</td><td>'+u.endpoint+'</td><td>'+u.calls+'</td></tr>').join("")+'</table>';
-  }catch(e){sec.classList.add("hidden");}
+      (d.usage||[]).map(u=>'<tr><td>'+esc(u.business_id)+'</td><td>'+esc(u.endpoint)+'</td><td>'+esc(u.calls)+'</td></tr>').join("")+'</table>';
+  }catch(e){if(!isAdmin())applyAdminMode(false);}
 }
 const _origSetSession=setSession;
 setSession=function(data){_origSetSession(data);loadAdmin();};
+if(isAdmin())applyAdminMode(true);
 loadAdmin();

@@ -354,6 +354,19 @@ def admin_overview(business=Depends(require_business)):
         raise HTTPException(403, "admin access required")
     return product.admin_overview()
 
+class AdminProductUpdate(BaseModel):
+    price_pkr: Optional[int] = None
+    stock: Optional[int] = None
+
+@app.patch("/v1/admin/products/{product_id}")
+def admin_update_product(product_id: str, body: AdminProductUpdate, business=Depends(require_business)):
+    if not business.get("is_admin"):
+        raise HTTPException(403, "admin access required")
+    try:
+        return product.admin_update_product(product_id, body.price_pkr, body.stock)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
 @app.get("/v1/stats")
 def stats(business=Depends(require_business)):
     """Aggregates for the web dashboard. Zeros/empty when no DB yet."""

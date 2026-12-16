@@ -75,3 +75,13 @@ def get_rows(table: str, params: dict):
     except Exception:
         pass
     return None
+
+def update_row(table: str, match: dict, row: dict) -> bool:
+    if not connected(): return False
+    try:
+        params = {k: f"eq.{v}" for k, v in match.items()}
+        r = requests.patch(f"{URL}/rest/v1/{table}", json=row, timeout=10,
+                           headers=_headers({"Prefer": "return=minimal"}), params=params)
+        return r.status_code in (200, 204)
+    except Exception:
+        return False
