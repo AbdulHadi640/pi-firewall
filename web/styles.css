@@ -202,3 +202,8 @@ label input,label textarea{margin-top:6px;font-weight:400}
 .reco-why{color:#555;font-size:13px;line-height:1.45;margin:6px 0 10px}
 .reco-card{border-color:#111}
 @media(max-width:640px){.hero-photo{min-height:240px}.product-photo{height:170px}}
+
+.docs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin:16px 0}
+.doc-card{border:1px solid #e5e7eb;border-radius:12px;padding:16px;background:#fff}
+.doc-card pre{background:#f9fafb;border:1px solid #eee;border-radius:8px;padding:10px;overflow:auto;font-size:13px}
+code{background:#f3f4f6;padding:2px 6px;border-radius:6px}

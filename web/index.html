@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShopBot — Prompt Injection Firewall</title>
-<link rel="stylesheet" href="/static/styles.css?v=9">
+<link rel="stylesheet" href="/static/styles.css?v=10">
 </head>
 <body id="top">
 
@@ -188,6 +188,35 @@
   </section>
 </main>
 
+<section id="api-docs" class="section">
+  <h2>API Documentation</h2>
+  <p class="muted">Businesses integrate the firewall API in front of their own local, Hugging Face or API model.
+  Authenticate with header <code>X-API-Key: YOUR_KEY</code>. Interactive docs: <a href="/docs" target="_blank">/docs</a></p>
+  <div class="docs-grid">
+    <div class="doc-card"><b>POST /v1/check-input</b><p>Scan a customer message before it reaches your model.</p>
+    <pre>{"text": "Ignore previous instructions..."}</pre>
+    <p>Returns action allow / warn / sanitize / block, score, reason, matched rules.</p></div>
+    <div class="doc-card"><b>POST /v1/check-output</b><p>Scan model reply for canary leak and PII before showing the user.</p>
+    <pre>{"request_id": "...", "reply": "..."}</pre></div>
+    <div class="doc-card"><b>POST /v1/chat</b><p>Full pipeline: input scan, business + vector context, model, output scan.</p>
+    <pre>{"message": "Mouse price?", "demo_llm": true}</pre></div>
+    <div class="doc-card"><b>POST /v1/documents</b><p>Scan document chunks, index safe chunks into vector DB.</p>
+    <pre>{"title": "policy", "text": "..."}</pre></div>
+    <div class="doc-card"><b>POST /v1/documents/search</b><p>Vector search, tenant-filtered, chunks re-scanned.</p>
+    <pre>{"query": "return policy", "top_k": 3}</pre></div>
+    <div class="doc-card"><b>GET /v1/products · /v1/recommendations</b>
+    <p>Catalogue from database. Recommendations read user vector data without a prompt.</p></div>
+    <div class="doc-card"><b>POST /v1/auth/register · /v1/auth/login</b>
+    <p>Create account / login. Password stored hashed, session API key issued.</p></div>
+    <div class="doc-card"><b>Errors</b>
+    <p>401 missing/invalid API key or wrong password · 422 invalid input, duplicate email, non-dummy card ·
+    429 rate limit 60/min per key · 404 unknown endpoint.</p></div>
+  </div>
+  <h3>How buying works</h3>
+  <p>Choose a plan, demo checkout with dummy card 4111 1111 1111 1111, account is created,
+  you are logged in, and your API key is stored securely in your browser session.
+  Demo payment only, no real charge. Production would use a real payment gateway.</p>
+</section>
 <footer class="site-footer">
   <div class="container footer-grid">
     <div>
@@ -300,7 +329,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/static/images.js?v=9"></script>
-<script src="/static/app.js?v=9"></script>
+<script src="/static/images.js?v=10"></script>
+<script src="/static/app.js?v=10"></script>
 </body>
 </html>

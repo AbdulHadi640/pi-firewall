@@ -170,9 +170,9 @@ function showSlide(i){
  document.querySelectorAll("#heroDots button").forEach((d,j)=>d.classList.toggle("active",j===heroIndex));
 }
 function initHero(){
- $("heroVisual1").innerHTML='<img class="hero-photo" src="'+((window.PRODUCT_IMAGES||{})["prod_keyboard"]||"/static/images/prod_keyboard.jpg")+' alt="KeyForge Mechanical Keyboard" onerror="this.outerHTML=iconSvg(\'keyboard\',300)">';
- $("heroVisual2").innerHTML='<img class="hero-photo" src="'+((window.PRODUCT_IMAGES||{})["prod_earbuds"]||"/static/images/prod_earbuds.jpg")+' alt="AeroBuds Pro Wireless Earbuds" onerror="this.outerHTML=iconSvg(\'earbuds\',300)">';
- $("heroVisual3").innerHTML='<img class="hero-photo" src="'+((window.PRODUCT_IMAGES||{})["prod_watch"]||"/static/images/prod_watch.jpg")+' alt="FitTrack Series 8 Smartwatch" onerror="this.outerHTML=iconSvg(\'watch\',300)">';
+ $("heroVisual1").innerHTML='<img class="hero-photo" src="'+((window.PRODUCT_IMAGES||{})["prod_keyboard"]||"/static/images/prod_keyboard.jpg")+'" alt="KeyForge Mechanical Keyboard" onerror="this.outerHTML=iconSvg(\'keyboard\',300)">';
+ $("heroVisual2").innerHTML='<img class="hero-photo" src="'+((window.PRODUCT_IMAGES||{})["prod_earbuds"]||"/static/images/prod_earbuds.jpg")+'" alt="AeroBuds Pro Wireless Earbuds" onerror="this.outerHTML=iconSvg(\'earbuds\',300)">';
+ $("heroVisual3").innerHTML='<img class="hero-photo" src="'+((window.PRODUCT_IMAGES||{})["prod_watch"]||"/static/images/prod_watch.jpg")+'" alt="FitTrack Series 8 Smartwatch" onerror="this.outerHTML=iconSvg(\'watch\',300)">';
  const slides=document.querySelectorAll("[data-slide]");
  $("heroDots").innerHTML=Array.from(slides).map((_,i)=>
   '<button aria-label="Slide '+(i+1)+'" onclick="showSlide('+i+');restartHero()"></button>').join("");
