@@ -53,11 +53,40 @@ CREATE TABLE IF NOT EXISTS document_chunks(
   embedding_json TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
 """
 
+def _hash_password(password: str, salt: str | None = None) -> str:
+    salt = salt or secrets.token_hex(16)
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 120_000).hex()
+    return f"{salt}${digest}"
+
+def _check_password(password: str, stored: str | None) -> bool:
+    if not stored or "$" not in stored: return False
+    salt, _ = stored.split("$", 1)
+    return secrets.compare_digest(_hash_password(password, salt), stored)
+
+def login(email: str, password: str) -> dict | None:
+    """Email/password login. Issues a fresh session API key (hash stored)."""
+    init_db()
+    with _lock, _conn() as c:
+        row = c.execute("SELECT * FROM businesses WHERE lower(email)=lower(?)", (email.strip(),)).fetchone()
+        if not row or not _check_password(password, row["password_hash"]):
+            return None
+        key = "pf_live_" + secrets.token_urlsafe(24)
+        c.execute("INSERT INTO api_keys(business_id,key_hash,label) VALUES(?,?,?)",
+                  (row["business_id"], hash_key(key), "login session"))
+        return {"business_id": row["business_id"], "name": row["name"],
+                "email": row["email"], "plan": row["plan"], "api_key": key}
+
 def init_db():
     with _lock, _conn() as c:
         c.executescript(SCHEMA)
-        c.execute("INSERT OR IGNORE INTO businesses VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)",
+        cols = [r[1] for r in c.execute("PRAGMA table_info(businesses)")]
+        if "password_hash" not in cols:
+            c.execute("ALTER TABLE businesses ADD COLUMN password_hash TEXT")
+        c.execute("INSERT OR IGNORE INTO businesses(business_id,name,email,plan,plan_status,rate_limit_per_min) VALUES(?,?,?,?,?,?)",
                   (DEMO_BUSINESS_ID, "ShopBot Demo Store", "demo@example.com", "demo", "active", 60))
+        # Demo login: demo@example.com / demo1234 (demo only)
+        c.execute("UPDATE businesses SET password_hash=? WHERE business_id=? AND (password_hash IS NULL OR password_hash='')",
+                  (_hash_password("demo1234"), DEMO_BUSINESS_ID))
         c.execute("INSERT OR IGNORE INTO api_keys(business_id,key_hash,label) VALUES(?,?,?)",
                   (DEMO_BUSINESS_ID, hash_key(DEMO_API_KEY), "demo presentation key"))
         c.executemany("INSERT OR IGNORE INTO products VALUES(?,?,?,?,?)", [
@@ -261,7 +290,7 @@ def search_chunks(business_id: str, query: str, scan_fn, top_k: int = 3) -> dict
             "context": "\n".join(r["chunk_text"] for r in results)}
 
 # --------------------------------------------------------------- demo checkout
-def demo_checkout(business_name: str, email: str, plan: str, card_number: str) -> dict:
+def demo_checkout(business_name: str, email: str, plan: str, card_number: str, password: str = "demo1234") -> dict:
     """Mock payment only. No real charge, no card stored."""
     digits = re.sub(r"\D", "", card_number or "")
     if not digits.startswith("4111"):
@@ -270,8 +299,8 @@ def demo_checkout(business_name: str, email: str, plan: str, card_number: str) -
     business_id = "biz_" + uuid.uuid4().hex[:12]
     api_key = "pf_live_demo_" + secrets.token_urlsafe(24)
     with _lock, _conn() as c:
-        c.execute("INSERT INTO businesses VALUES(?,?,?,?,?,?,CURRENT_TIMESTAMP)",
-                  (business_id, business_name or "Demo Business", email, plan or "starter", "active", 60))
+        c.execute("INSERT INTO businesses(business_id,name,email,plan,plan_status,rate_limit_per_min,password_hash) VALUES(?,?,?,?,?,?,?)",
+                  (business_id, business_name or "Demo Business", email, plan or "starter", "active", 60, _hash_password(password or "demo1234")))
         c.execute("INSERT INTO api_keys(business_id,key_hash,label) VALUES(?,?,?)",
                   (business_id, hash_key(api_key), "demo checkout key"))
         # Seed same demo catalogue so the new business can demo immediately.

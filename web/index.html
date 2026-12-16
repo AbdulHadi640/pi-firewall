@@ -1,10 +1,10 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Prompt Injection Firewall — Product V1</title>
-<link rel="stylesheet" href="/static/styles.css?v=3"></head><body>
+<link rel="stylesheet" href="/static/styles.css?v=4"></head><body>
 <header><div class="logo">🛡️ Firewall<span>API</span></div>
 <nav><a href="#playground">Playground</a><a href="#pricing">Pricing</a><a href="#dashboard">Dashboard</a><a href="#documents">Documents</a></nav>
-<label class="keybox">API key <input id="apiKey" value="pf_demo_shopbot_2026"></label></header>
+<span id="userBox"></span><button id="loginBtn" onclick="openLogin()">Login</button></header>
 <main>
 <section class="hero"><p class="kicker">PRODUCT V1 · SECURITY API FOR LLM APPS</p>
 <h1>Stop prompt injection<br>before it reaches your model.</h1>
@@ -35,7 +35,7 @@
 <div class="plan"><h3>Business</h3><b>Rs 9,999</b><span>/month demo</span><ul><li>500,000 scans</li><li>Per-business dashboard</li><li>Priority support</li></ul><button onclick="selectPlan('business')">Choose Business</button></div></div>
 <div class="card checkout"><h3>Demo checkout</h3>
 <label>Business name <input id="bizName" value="My Demo Shop"></label>
-<label>Email <input id="bizEmail" value="demo@example.com"></label>
+<label>Email <input id="bizEmail" value="demo@example.com"></label><label>Password <input id="bizPass" type="password" value="demo1234"></label>
 <label>Plan <input id="plan" value="growth" readonly></label>
 <label>Dummy card <input id="card" value="4111 1111 1111 1111"></label>
 <p class="warn">Demo payment, no real charge. Never enter a real card here.</p>
@@ -49,5 +49,13 @@
 <button onclick="addDoc()">Scan &amp; index document</button>
 <div class="row"><input id="searchQ" value="delivery return policy"><button onclick="searchDocs()">Search chunks</button></div>
 <pre id="docOut"></pre></section>
-</main><footer>Prompt Injection Firewall · Product V1 prototype · Demo data only · Personal/payment data never placed in prompt or vector DB</footer>
-<script src="/static/app.js?v=3"></script></body></html>
+</main>
+<div id="loginModal" class="modal hidden"><div class="modalcard">
+<h2>Business Login</h2><p class="muted">Demo account: demo@example.com / demo1234</p>
+<label>Email <input id="loginEmail" value="demo@example.com"></label>
+<label>Password <input id="loginPass" type="password" value="demo1234"></label>
+<p id="loginError" class="warn"></p>
+<div class="row"><button onclick="doLogin()">Login</button><button class="ghost" onclick="closeLogin()">Cancel</button></div>
+<p class="muted">New business? Choose a plan below, demo checkout creates your account.</p>
+</div></div><footer>Prompt Injection Firewall · Product V1 prototype · Demo data only · Personal/payment data never placed in prompt or vector DB</footer>
+<script src="/static/app.js?v=4"></script></body></html>

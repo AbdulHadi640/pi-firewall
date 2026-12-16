@@ -127,11 +127,16 @@ class SearchRequest(BaseModel):
     top_k: int = 3
 
 
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
 class DemoCheckoutRequest(BaseModel):
     business_name: str = "Demo Business"
     email: str = "demo@example.com"
     plan: str = "starter"
     card_number: str  # dummy test card only, never stored, no real charge
+    password: str = "demo1234"
 
 
 def require_business(x_api_key: Optional[str] = Header(default=None, alias="X-API-Key")):
@@ -268,11 +273,18 @@ def search_documents(body: SearchRequest, business=Depends(require_business)):
     return result
 
 
+@app.post("/v1/auth/login")
+def auth_login(body: LoginRequest):
+    result = product.login(body.email, body.password)
+    if result is None:
+        raise HTTPException(401, "invalid email or password")
+    return result
+
 @app.post("/v1/demo-checkout")
 def demo_checkout(body: DemoCheckoutRequest):
     """Mock payment only: dummy card, no real charge, card never stored."""
     try:
-        return product.demo_checkout(body.business_name, body.email, body.plan, body.card_number)
+        return product.demo_checkout(body.business_name, body.email, body.plan, body.card_number, body.password)
     except ValueError as error:
         raise HTTPException(422, str(error))
 
