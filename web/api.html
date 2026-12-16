@@ -7,16 +7,16 @@
 <link rel="stylesheet" href="/static/styles.css?v=13">
 </head>
 <body>
-<header class="topbar">
+<header style="display:flex;justify-content:space-between;align-items:center;padding:16px 24px;border-bottom:1px solid #e5e7eb">
   <a class="logo" href="/">ShopBot</a>
-  <nav class="top-links">
+  <nav style="display:flex;gap:18px">
     <a href="/">Store</a>
     <a href="/api"><b>API</b></a>
     <a href="/docs">Interactive docs</a>
   </nav>
 </header>
 
-<main class="section">
+<main class="section container" style="max-width:1100px;margin:auto;padding:32px 20px">
   <h1>Prompt Injection Firewall API</h1>
   <p class="muted">Put a security layer in front of your local, Hugging Face or API model.
   Every customer message is scanned by our fine-tuned DistilBERT firewall before it reaches your model,
