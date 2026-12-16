@@ -446,6 +446,30 @@ def admin_overview() -> dict:
             "blocked": c.execute("SELECT COUNT(*) FROM firewall_logs WHERE action='block'").fetchone()[0],
             "allowed": c.execute("SELECT COUNT(*) FROM firewall_logs WHERE action='allow'").fetchone()[0],
         }
+    # Merge persistent Supabase data (SQLite resets on redeploy)
+    sb_logs = supabase_sync.get_rows("firewall_logs",
+        {"select": "business_id,endpoint,source,score,action,reason,matched_rules,latency_ms,created_at",
+         "order": "id.desc", "limit": "100"})
+    if sb_logs:
+        logs = sb_logs
+        counts["logs"] = len(sb_logs)
+        counts["blocked"] = sum(1 for l in sb_logs if l.get("action") == "block")
+        counts["allowed"] = sum(1 for l in sb_logs if l.get("action") == "allow")
+    sb_biz = supabase_sync.get_rows("businesses",
+        {"select": "business_id,name,email,plan", "order": "business_id"})
+    if sb_biz:
+        known = {b["business_id"] for b in businesses}
+        for b in sb_biz:
+            if b["business_id"] not in known:
+                businesses.append({**b, "is_admin": 0})
+        counts["businesses"] = len(businesses)
+    sb_usage = supabase_sync.get_rows("usage", {"select": "business_id,endpoint", "limit": "1000"})
+    if sb_usage:
+        agg = {}
+        for u in sb_usage:
+            agg[(u["business_id"], u["endpoint"])] = agg.get((u["business_id"], u["endpoint"]), 0) + 1
+        usage = [{"business_id": k[0], "endpoint": k[1], "calls": v}
+                 for k, v in sorted(agg.items(), key=lambda x: -x[1])]
     return {"counts": counts, "businesses": businesses, "logs": logs, "usage": usage}
 
 # --------------------------------------------------------------- demo checkout

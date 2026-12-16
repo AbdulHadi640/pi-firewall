@@ -65,3 +65,13 @@ def get_products(business_id: str):
     except Exception:
         pass
     return None
+
+def get_rows(table: str, params: dict):
+    if not connected(): return None
+    try:
+        r = requests.get(f"{URL}/rest/v1/{table}", timeout=10, headers=_headers(), params=params)
+        if r.status_code == 200:
+            return r.json()
+    except Exception:
+        pass
+    return None
