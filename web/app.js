@@ -406,11 +406,11 @@ if(key())loadRecommendations();
 
 async function loadAdmin(){
   const sec=$("adminSection"); if(!sec) return;
-  if(localStorage.getItem("pf_admin")!=="1" || !localStorage.getItem("pf_api_key")){sec.classList.add("hidden");return;}
+  if(!localStorage.getItem("pf_api_key")){sec.classList.add("hidden");return;}
   try{
     const r=await call("GET","/v1/admin/overview");
     if(r.status!==200){sec.classList.add("hidden");return;}
-    const d=r.data; sec.classList.remove("hidden");
+    const d=r.data; localStorage.setItem("pf_admin","1"); sec.classList.remove("hidden");
     $("adminCounts").innerHTML=Object.entries(d.counts).map(([k,v])=>'<div class="doc-card"><b>'+v+'</b><p>'+k+'</p></div>').join("");
     $("adminBusinesses").innerHTML='<table class="admin-table"><tr><th>Business</th><th>Email</th><th>Plan</th><th>Admin</th></tr>'+
       d.businesses.map(b=>'<tr><td>'+b.name+'</td><td>'+b.email+'</td><td>'+b.plan+'</td><td>'+(b.is_admin?"yes":"")+'</td></tr>').join("")+'</table>';
