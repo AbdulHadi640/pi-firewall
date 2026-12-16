@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib, json, math, os, re, secrets, sqlite3, threading, time, uuid
 from collections import defaultdict, deque
 from pathlib import Path
+import supabase_sync
 
 ROOT = Path(__file__).resolve().parent
 DB_PATH = Path(os.environ.get("BUSINESS_DB_PATH", ROOT / "shopbot_demo.db"))
@@ -73,6 +74,10 @@ def login(email: str, password: str) -> dict | None:
         key = "pf_live_" + secrets.token_urlsafe(24)
         c.execute("INSERT INTO api_keys(business_id,key_hash,label) VALUES(?,?,?)",
                   (row["business_id"], hash_key(key), "login session"))
+        supabase_sync.upsert_business({"business_id": row["business_id"], "name": row["name"],
+            "email": row["email"], "plan": row["plan"], "password_hash": row["password_hash"]})
+        supabase_sync.insert("api_keys", {"business_id": row["business_id"],
+            "key_hash": hash_key(key), "label": "login session"})
         return {"business_id": row["business_id"], "name": row["name"],
                 "email": row["email"], "plan": row["plan"], "api_key": key}
 
@@ -140,11 +145,15 @@ def check_rate_limit(business: dict) -> bool:
         return True
 
 def record_usage(business_id: str, endpoint: str):
+    supabase_sync.insert("usage", {"business_id": business_id, "endpoint": endpoint})
     init_db()
     with _lock, _conn() as c:
         c.execute("INSERT INTO usage(business_id,endpoint) VALUES(?,?)", (business_id, endpoint))
 
 def log_firewall(business_id, endpoint, source, score, action, reason, matched, latency_ms=None):
+    supabase_sync.insert("firewall_logs", {"business_id": business_id, "endpoint": endpoint,
+        "source": source, "score": score, "action": action, "reason": reason,
+        "matched_rules": matched or [], "latency_ms": latency_ms})
     init_db()
     with _lock, _conn() as c:
         c.execute("INSERT INTO firewall_logs(business_id,endpoint,source,score,action,reason,matched_rules,latency_ms)"
@@ -263,6 +272,9 @@ def ingest_document(business_id: str, title: str, text: str, scan_fn) -> dict:
                 continue
             c.execute("INSERT INTO document_chunks(business_id,title,chunk_text,embedding_json) VALUES(?,?,?,?)",
                       (business_id, title, chunk, json.dumps(embed(chunk))))
+            emb = embed(chunk)
+            supabase_sync.insert("document_chunks", {"business_id": business_id, "title": title,
+                "chunk_text": chunk, "embedding": emb + [0.0] * (384 - len(emb))})
             indexed += 1
     return {"business_id": business_id, "title": title, "indexed_chunks": indexed,
             "rejected_chunks": rejected}

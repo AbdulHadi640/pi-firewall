@@ -30,6 +30,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from firewall.preprocess.extractors import DocumentError
 import product
+import supabase_sync
 from pipeline import FirewallPipeline
 
 app = FastAPI(title="Prompt Injection Firewall", version="1.0")
