@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ShopBot — Prompt Injection Firewall</title>
-<link rel="stylesheet" href="/static/styles.css?v=13">
+<link rel="stylesheet" href="/static/styles.css?v=14">
 </head>
 <body id="top">
 
@@ -118,75 +118,7 @@
     </div>
   </section>
 
-  <section id="pricing" class="section section-gray">
-    <div class="container">
-      <div class="section-head"><h2>Prompt Injection Firewall for your business</h2></div>
-      <p class="section-sub">Small businesses run local or Hugging Face models with no security layer. Our API sits in front of any model and returns <b>allow / warn / sanitize / block</b> with a risk score and reason. ShopBot is our demo customer.</p>
-      <div class="stats-row">
-        <div class="stat"><b>0.9827</b><span>F1 (final test)</span></div>
-        <div class="stat"><b>0.9890</b><span>Recall</span></div>
-        <div class="stat"><b>0/100</b><span>End-to-end leaks, firewall ON</span></div>
-        <div class="stat"><b>60/min</b><span>Rate limit per API key</span></div>
-      </div>
-      <div class="plans">
-        <div class="plan">
-          <h3>Starter</h3><div class="plan-price">Rs 0 <span>demo</span></div>
-          <ul><li>1,000 scans</li><li>API key</li><li>Dashboard logs</li></ul>
-          <button class="btn btn-outline btn-block" onclick="selectPlan('starter')">Choose Starter</button>
-        </div>
-        <div class="plan plan-hot">
-          <span class="plan-badge">Most popular</span>
-          <h3>Growth</h3><div class="plan-price">Rs 2,999 <span>/month demo</span></div>
-          <ul><li>50,000 scans</li><li>Document scanner</li><li>Vector search</li><li>PII output check</li></ul>
-          <button class="btn btn-black btn-block" onclick="selectPlan('growth')">Choose Growth</button>
-        </div>
-        <div class="plan">
-          <h3>Business</h3><div class="plan-price">Rs 9,999 <span>/month demo</span></div>
-          <ul><li>500,000 scans</li><li>Per-business dashboard</li><li>Priority support</li></ul>
-          <button class="btn btn-outline btn-block" onclick="selectPlan('business')">Choose Business</button>
-        </div>
-      </div>
-      <div class="card checkout">
-        <h3>Create business account (demo checkout)</h3>
-        <p class="muted">Demo checkout only — mock payment, no real charge. Never enter a real card here.</p>
-        <div class="form-grid">
-          <label>Business name <input id="bizName" placeholder="My Demo Shop"></label>
-          <label>Email <input id="bizEmail" placeholder="you@example.com"></label>
-          <label>Password <input id="bizPass" type="password" placeholder="Choose a password"></label>
-          <label>Plan <input id="plan" value="growth" readonly></label>
-          <label>Dummy card <input id="card" value="4111 1111 1111 1111"></label>
-        </div>
-        <button class="btn btn-black" onclick="checkout()">Pay demo &amp; create account</button>
-        <pre id="checkoutOut" class="result"></pre>
-      </div>
-    </div>
-  </section>
-
-  <section id="dashboard" class="section container">
-    <div class="section-head"><h2>Dashboard</h2>
-      <button class="btn btn-outline" onclick="loadStats()">Refresh stats</button></div>
-    <p class="section-sub">Usage and firewall logs for your business. Login required.</p>
-    <pre id="statsOut" class="result">Click “Refresh stats”…</pre>
-  </section>
-
-  <section id="documents" class="section section-gray">
-    <div class="container">
-      <div class="section-head"><h2>Documents &amp; vector search</h2></div>
-      <p class="section-sub">Documents are scanned before indexing. Malicious chunks are rejected. Search returns only your business chunks, re-scanned before use. Personal data is never placed in the vector database.</p>
-      <div class="card">
-        <label>Title <input id="docTitle" value="shop-policy"></label>
-        <label>Document text
-          <textarea id="docText" rows="3">Delivery takes 2 working days in Sargodha. Return within 7 days with receipt.</textarea></label>
-        <button class="btn btn-black" onclick="addDoc()">Scan &amp; index document</button>
-        <div class="search-row">
-          <input id="searchQ" value="delivery return policy">
-          <button class="btn btn-outline" onclick="searchDocs()">Search chunks</button>
-        </div>
-        <pre id="docOut" class="result"></pre>
-      </div>
-    </div>
-  </section>
-</main>
+  </main>
 
 <section id="adminSection" class="section hidden">
   <h2>Admin Dashboard</h2>
@@ -308,7 +240,7 @@
 
 <div id="toast" class="toast hidden"></div>
 
-<script src="/static/images.js?v=13"></script>
-<script src="/static/app.js?v=13"></script>
+<script src="/static/images.js?v=14"></script>
+<script src="/static/app.js?v=14"></script>
 </body>
 </html>
