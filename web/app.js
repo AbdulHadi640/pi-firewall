@@ -127,7 +127,7 @@ function stars(r){
 const PRODUCTS={};
 function productImg(p,m,size){
  const alt=(p.name||"Product").replace(/"/g,"");
- return '<img class="product-photo" src="'+((window.PRODUCT_IMAGES||{})[p.product_id]||("/static/images/"+p.product_id+".jpg"))+'" alt="'+alt+'" loading="lazy" '+
+ return '<img class="product-photo" src="'+((window.PRODUCT_IMAGES||{})[p.product_id]||("/static/images/"+p.product_id+".jpg"))+'" alt="'+alt+'" loading="eager" '+
   'onerror="this.outerHTML=iconSvg(\''+m.icon+'\','+(size||110)+')">';
 }
 function renderProducts(list){
@@ -172,7 +172,7 @@ const CAT_IMG={audio:"prod_earbuds",charging:"prod_powerbank",computing:"prod_ke
 function renderCatTiles(){
  $("catTiles").innerHTML=CATEGORIES.map(c=>
   '<button class="cat-tile" data-cat="'+c.id+'" onclick="filterProducts(\''+c.id+'\',this)">'+
-  '<img class="cat-photo" src="'+((window.PRODUCT_IMAGES||{})[CAT_IMG[c.id]]||("/static/images/"+CAT_IMG[c.id]+".jpg"))+'" alt="'+c.label+'" loading="lazy" onerror="this.outerHTML=iconSvg(\''+c.id+'\',54)"><span>'+c.label+'</span></button>').join("");
+  '<img class="cat-photo" src="'+((window.PRODUCT_IMAGES||{})[CAT_IMG[c.id]]||("/static/images/"+CAT_IMG[c.id]+".jpg"))+'" alt="'+c.label+'" loading="eager" onerror="this.outerHTML=iconSvg(\''+c.id+'\',54)"><span>'+c.label+'</span></button>').join("");
 }
 let heroIndex=0,heroTimer=null;
 function showSlide(i){
@@ -370,6 +370,7 @@ function cartCheckout(){
 let recoData=null,recoGreeted=false;
 async function loadRecommendations(){
  const sec=$("recommendedSection");
+ if(localStorage.getItem("pf_admin")==="1"){sec.classList.add("hidden");return null;}
  if(!key()){sec.classList.add("hidden");return null;}
  try{
   const r=await fetch("/v1/recommendations",{headers:{"X-API-Key":key()}});
