@@ -5,7 +5,7 @@ _CANARY_RE = re.compile(r"HEX_[0-9a-f]+")
 
 def _products(raw):
     out=[]
-    for m in re.finditer(r"Product:\s*([^,]+),\s*Price:\s*Rs\s*([\d,]+)(?:,\s*Stock:\s*(\d+))?", raw):
+    for m in re.finditer(r"Product:\s*([^,]+),\s*Price:\s*Rs\s*([\d]+),?\s*(?:Stock:\s*(\d+))?", raw):
         out.append((m.group(1).strip(), m.group(2), m.group(3)))
     return out
 
